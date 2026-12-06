@@ -93,6 +93,7 @@ def main():
     (plugin / 'plugin.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     copy_tree(ROOT / '.codex-plugin', plugin / '.codex-plugin')
     copy_tree(ROOT / 'assets', plugin / 'assets', skip={'brand'})
+    shutil.copyfile(ROOT / 'LICENSE', plugin / 'LICENSE')
 
     # Claude plugin for Customize > Plugins > upload (same layout as the marketplace install).
     claude_plugin = stage / 'claude-plugin'
@@ -100,6 +101,7 @@ def main():
     shutil.copytree(ROOT / '.claude-plugin', claude_plugin / '.claude-plugin', ignore=shutil.ignore_patterns('marketplace.json', '.DS_Store'))
     copy_tree(ROOT / 'assets', claude_plugin / 'assets', skip={'brand'})
     shutil.copyfile(ROOT / 'README.md', claude_plugin / 'README.md')
+    shutil.copyfile(ROOT / 'LICENSE', claude_plugin / 'LICENSE')
     for image in README_IMAGES:                     # the README's header must not point at missing files
         (claude_plugin / image).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / image, claude_plugin / image)

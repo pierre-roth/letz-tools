@@ -25,4 +25,18 @@ The references are snapshots of the official word list, the LOD dictionary and t
 official orthography guide; each result names its source and date. LëtzTools is an
 independent project, not a product of the Zenter fir d'Lëtzebuerger Sprooch.
 
+## What it runs
+
+The assistant runs small Python scripts from the skill's own folder to search the
+bundled word list, dictionary and guide. They need nothing installed, open no network
+connection and keep no history. The `tools` folder holds the maintainer's scripts for
+rebuilding the data: only those download the official datasets and query the public LOD
+service, and they are not part of what the assistant runs.
+
+## Licence
+
+The code is under the [MIT licence](LICENSE). The bundled reference data comes from the
+Zenter fir d'Lëtzebuerger Sprooch and is described under
+[Data sources](https://github.com/pierre-roth/letz-tools/blob/main/docs/DATA.md).
+
 [Privacy](https://github.com/pierre-roth/letz-tools/blob/main/docs/PRIVACY.md) · [Terms](https://github.com/pierre-roth/letz-tools/blob/main/docs/TERMS.md) · [Data sources](https://github.com/pierre-roth/letz-tools/blob/main/docs/DATA.md)

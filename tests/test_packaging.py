@@ -42,6 +42,11 @@ def test_descriptions_do_not_promise_live_checks():
         assert 'live' not in text and 'permission' not in text, path
 
 
+def test_licence_is_declared_for_the_directory():
+    assert (ROOT / 'LICENSE').read_text(encoding='utf-8').startswith('MIT License')
+    assert load('.claude-plugin/plugin.json')['license'] == 'MIT'
+
+
 def test_claude_icon_is_square_l_icon():
     icon = ROOT / load('.claude-plugin/plugin.json')['icon']
     assert icon.read_bytes() == (ROOT / 'assets' / 'brand' / 'letztools-icon-on-light.png').read_bytes()
@@ -132,10 +137,10 @@ def test_packages_are_built_from_the_same_skill(tmp_path):
             else:
                 assert {k: v for k, v in inside.items() if k in expected} == expected
             if name == 'letz-tools-chatgpt.zip':
-                assert {'plugin.json', '.codex-plugin/plugin.json', 'assets/icon.png', 'assets/icon-dark.png'} <= set(names)
+                assert {'plugin.json', '.codex-plugin/plugin.json', 'assets/icon.png', 'assets/icon-dark.png', 'LICENSE'} <= set(names)
                 assert not [n for n in names if n.startswith('assets/brand/')]
             if name == 'letz-tools-claude-plugin.zip':
-                assert {'.claude-plugin/plugin.json', 'assets/icon.png', 'README.md'} <= set(names)
+                assert {'.claude-plugin/plugin.json', 'assets/icon.png', 'README.md', 'LICENSE'} <= set(names)
                 readme = archive.read('README.md').decode('utf-8')
                 assert all(image in names for image in re.findall(r'(?:src|srcset)="(assets/[^"]+)"', readme))
                 assert '.claude-plugin/marketplace.json' not in names
