@@ -99,7 +99,6 @@ def main():
     claude_plugin = stage / 'claude-plugin'
     copy_tree(SKILL, claude_plugin / 'skills' / SKILL.name)
     shutil.copytree(ROOT / '.claude-plugin', claude_plugin / '.claude-plugin', ignore=shutil.ignore_patterns('marketplace.json', '.DS_Store'))
-    copy_tree(ROOT / 'assets', claude_plugin / 'assets', skip={'brand'})
     shutil.copyfile(ROOT / 'README.md', claude_plugin / 'README.md')
     shutil.copyfile(ROOT / 'LICENSE', claude_plugin / 'LICENSE')
     for image in README_IMAGES:                     # the README's header must not point at missing files

@@ -49,6 +49,7 @@ def test_licence_is_declared_for_the_directory():
 
 def test_claude_icon_is_square_l_icon():
     icon = ROOT / load('.claude-plugin/plugin.json')['icon']
+    assert icon == ROOT / '.claude-plugin' / 'icon.png'          # where Claude's directory reads the listing icon
     assert icon.read_bytes() == (ROOT / 'assets' / 'brand' / 'letztools-icon-on-light.png').read_bytes()
     width, height = struct.unpack('>II', icon.read_bytes()[16:24])
     assert width == height == 512
@@ -140,7 +141,7 @@ def test_packages_are_built_from_the_same_skill(tmp_path):
                 assert {'plugin.json', '.codex-plugin/plugin.json', 'assets/icon.png', 'assets/icon-dark.png', 'LICENSE'} <= set(names)
                 assert not [n for n in names if n.startswith('assets/brand/')]
             if name == 'letz-tools-claude-plugin.zip':
-                assert {'.claude-plugin/plugin.json', 'assets/icon.png', 'README.md', 'LICENSE'} <= set(names)
+                assert {'.claude-plugin/plugin.json', '.claude-plugin/icon.png', 'README.md', 'LICENSE'} <= set(names)
                 readme = archive.read('README.md').decode('utf-8')
                 assert all(image in names for image in re.findall(r'(?:src|srcset)="(assets/[^"]+)"', readme))
                 assert '.claude-plugin/marketplace.json' not in names
