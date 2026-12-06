@@ -31,7 +31,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-SKILL = ROOT / 'skills' / 'luxembourgish-writing'
+SKILL = ROOT / 'skills' / 'letz-tools'
 DATA = SKILL / 'data'
 SOURCES = ROOT / 'build' / 'sources'
 sys.path.insert(0, str(SKILL / 'scripts'))

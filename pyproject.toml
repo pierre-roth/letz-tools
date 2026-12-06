@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "letz-tools"
-version = "0.2.1"
+version = "0.3.0"
 description = "Official Luxembourgish language references, bundled for ChatGPT, Claude, Gemini, Antigravity and other agents"
 license = {text = "MIT"}
 requires-python = ">=3.9"
@@ -14,12 +14,12 @@ dependencies = []
 dev = ["pytest>=8", "pypdf==7.1.0", "PyYAML>=6"]
 
 [tool.setuptools]
-package-dir = {"" = "skills/luxembourgish-writing/scripts"}
+package-dir = {"" = "skills/letz-tools/scripts"}
 
 [tool.setuptools.packages.find]
-where = ["skills/luxembourgish-writing/scripts"]
+where = ["skills/letz-tools/scripts"]
 include = ["letztools*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["skills/luxembourgish-writing/scripts"]
+pythonpath = ["skills/letz-tools/scripts"]

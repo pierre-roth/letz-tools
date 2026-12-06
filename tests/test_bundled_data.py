@@ -15,7 +15,7 @@ from letztools.orthography import OrthographyGuide
 EXPECTED_PARAGRAPH = [('den', 'n_rule', ['de']), ('Buhc', 'spelling', ['Buch']), ('dann', 'n_rule', ['da']),
                       ('kommen', 'n_rule', ['komme']), ('hu', 'n_rule', ['hunn']), ('verschidden', 'n_rule', ['verschidde']),
                       ('den', 'n_rule', ['de'])]
-ENTRY = Path(__file__).resolve().parents[1] / 'skills' / 'luxembourgish-writing' / 'scripts' / 'letztools.py'
+ENTRY = Path(__file__).resolve().parents[1] / 'skills' / 'letz-tools' / 'scripts' / 'letztools.py'
 SUMMARY = json.loads((DATA / 'SOURCES.json').read_text(encoding='utf-8'))['sources']
 
 

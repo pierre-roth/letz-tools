@@ -29,7 +29,7 @@ import urllib.parse
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'skills' / 'luxembourgish-writing' / 'scripts'))
+sys.path.insert(0, str(ROOT / 'skills' / 'letz-tools' / 'scripts'))
 
 from letztools import spelling  # noqa: E402
 from letztools.data import records  # noqa: E402

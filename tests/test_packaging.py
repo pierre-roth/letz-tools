@@ -11,7 +11,7 @@ import zipfile
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-SKILL = ROOT / 'skills' / 'luxembourgish-writing'
+SKILL = ROOT / 'skills' / 'letz-tools'
 ENTRY = SKILL / 'scripts' / 'letztools.py'
 NETWORK_MODULES = {'socket', 'ssl', 'urllib', 'http', 'ftplib', 'smtplib', 'requests', 'httpx', 'aiohttp', 'subprocess', 'webbrowser'}
 
@@ -120,7 +120,7 @@ def test_instructions_match_the_offline_design():
     text = (SKILL / 'SKILL.md').read_text(encoding='utf-8')
     for command in ['check --file', 'lookup "', 'forms "', 'examples "', 'rules "', 'rule "', 'references/orthography/']:
         assert command in text
-    assert 'scripts/letztools.py' in text and 'luxembourgish-writing/scripts' not in text     # Gemini's upload has no such folder
+    assert 'scripts/letztools.py' in text and 'letz-tools/scripts' not in text     # Gemini's upload has no such folder
     for stale in ['vendor', 'Settings › Capabilities', 'May I send', 'downloads on first use', 'permission', 'same sources are online']:
         assert stale not in text
     assert len(text.split()) < 1600
@@ -130,16 +130,16 @@ def test_packages_are_built_from_the_same_skill(tmp_path):
     built = tmp_path / 'dist'
     subprocess.run([sys.executable, str(ROOT / 'tools' / 'build_packages.py'), '--out', str(built)], check=True, capture_output=True)
     assert sorted(p.name for p in built.iterdir()) == sorted(['letz-tools-chatgpt.zip', 'letz-tools-claude-plugin.zip',
-                                                              'letz-tools-claude.zip', 'luxembourgish-writing.zip'])
+                                                              'letz-tools-claude.zip', 'letz-tools.zip'])
     expected = {p.relative_to(SKILL).as_posix(): p.read_bytes() for p in skill_files()}
-    layouts = {'letz-tools-chatgpt.zip': 'skills/luxembourgish-writing/', 'letz-tools-claude-plugin.zip': 'skills/luxembourgish-writing/',
-               'letz-tools-claude.zip': 'luxembourgish-writing/', 'luxembourgish-writing.zip': ''}
+    layouts = {'letz-tools-chatgpt.zip': 'skills/letz-tools/', 'letz-tools-claude-plugin.zip': 'skills/letz-tools/',
+               'letz-tools-claude.zip': 'letz-tools/', 'letz-tools.zip': ''}
     for name, prefix in layouts.items():
         with zipfile.ZipFile(built / name) as archive:
             names = archive.namelist()
             assert not [n for n in names if '__pycache__' in n or n.endswith(('.pyc', '.DS_Store')) or 'egg-info' in n]
             inside = {n[len(prefix):]: archive.read(n) for n in names if n.startswith(prefix)}
-            if name == 'luxembourgish-writing.zip':
+            if name == 'letz-tools.zip':
                 head = yaml.safe_load(archive.read('SKILL.md').decode('utf-8').split('---')[1])
                 assert name == head['name'] + '.zip'             # Gemini refuses any other file name
                 wanted = {k: v for k, v in expected.items() if k.split('/')[0] not in {'agents', 'assets'}}

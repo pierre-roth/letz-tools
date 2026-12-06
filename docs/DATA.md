@@ -1,8 +1,8 @@
 # Bundled data
 
 LëtzTools reads official references that are packaged with the skill in
-`skills/luxembourgish-writing/data/` and, for the orthography guide, also in
-`skills/luxembourgish-writing/references/orthography/`. `SOURCES.json` in the
+`skills/letz-tools/data/` and, for the orthography guide, also in
+`skills/letz-tools/references/orthography/`. `SOURCES.json` in the
 data folder records, for each source, the dataset page, the exact resource, its
 publication date and what was produced from it.
 

@@ -4,7 +4,7 @@
     dist/letz-tools-chatgpt.zip         ChatGPT / Codex plugin
     dist/letz-tools-claude-plugin.zip   Claude plugin (Customize > Plugins > upload)
     dist/letz-tools-claude.zip          Claude skill (Customize > Skills > upload)
-    dist/luxembourgish-writing.zip      Gemini app skill (Customize > Skills > Create > Upload)
+    dist/letz-tools.zip                 Gemini app skill (Customize > Skills > Create > Upload)
 
 The marketplaces install straight from the repository, so a build must not add
 anything the repository lacks: every package is a copy of tracked files.
@@ -21,7 +21,7 @@ import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-SKILL = ROOT / 'skills' / 'luxembourgish-writing'
+SKILL = ROOT / 'skills' / 'letz-tools'
 # Gemini rejects an upload that contains a file type it does not support.
 GEMINI_TYPES = {'.md', '.txt', '.json', '.py'}
 GEMINI_MAX_FILES, GEMINI_MAX_BYTES = 100, 100 * 1024 * 1024

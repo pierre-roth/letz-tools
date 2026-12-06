@@ -1,7 +1,7 @@
 {
   "name": "letz-tools",
   "displayName": "LëtzTools",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Write, translate and improve Luxembourgish emails and documents. Checks spelling and the n-rule with the official spellchecker.lu word list, the LOD dictionary and the official orthography guide, all bundled: works offline, no account, API key or server.",
   "author": {
     "name": "Pierre Roth"

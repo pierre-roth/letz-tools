@@ -1,5 +1,5 @@
 ---
-name: luxembourgish-writing
+name: letz-tools
 description: Write, translate and proofread Luxembourgish (Lëtzebuergesch). Use for Luxembourgish emails, letters, documents and translations, and for questions about Luxembourgish spelling, the n-rule, grammar, word forms, meanings or usage. Brings the official references along, all offline - the complete official orthography guide, the spellchecker.lu word list and n-rule check, and the LOD dictionary with its example sentences and inflection tables. No account, key or network access.
 ---
 
