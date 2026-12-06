@@ -114,16 +114,18 @@ def test_packages_are_built_from_the_same_skill(tmp_path):
     built = tmp_path / 'dist'
     subprocess.run([sys.executable, str(ROOT / 'tools' / 'build_packages.py'), '--out', str(built)], check=True, capture_output=True)
     assert sorted(p.name for p in built.iterdir()) == sorted(['letz-tools-chatgpt.zip', 'letz-tools-claude-plugin.zip',
-                                                              'letz-tools-claude.zip', 'letz-tools-gemini.zip'])
+                                                              'letz-tools-claude.zip', 'luxembourgish-writing.zip'])
     expected = {p.relative_to(SKILL).as_posix(): p.read_bytes() for p in skill_files()}
     layouts = {'letz-tools-chatgpt.zip': 'skills/luxembourgish-writing/', 'letz-tools-claude-plugin.zip': 'skills/luxembourgish-writing/',
-               'letz-tools-claude.zip': 'luxembourgish-writing/', 'letz-tools-gemini.zip': ''}
+               'letz-tools-claude.zip': 'luxembourgish-writing/', 'luxembourgish-writing.zip': ''}
     for name, prefix in layouts.items():
         with zipfile.ZipFile(built / name) as archive:
             names = archive.namelist()
             assert not [n for n in names if '__pycache__' in n or n.endswith(('.pyc', '.DS_Store')) or 'egg-info' in n]
             inside = {n[len(prefix):]: archive.read(n) for n in names if n.startswith(prefix)}
-            if name == 'letz-tools-gemini.zip':
+            if name == 'luxembourgish-writing.zip':
+                head = yaml.safe_load(archive.read('SKILL.md').decode('utf-8').split('---')[1])
+                assert name == head['name'] + '.zip'             # Gemini refuses any other file name
                 wanted = {k: v for k, v in expected.items() if k.split('/')[0] not in {'agents', 'assets'}}
                 assert inside == wanted and 'SKILL.md' in names and len(names) <= 100
                 assert {Path(n).suffix for n in names} <= {'.md', '.txt', '.json', '.py'}

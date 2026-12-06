@@ -4,7 +4,7 @@
     dist/letz-tools-chatgpt.zip         ChatGPT / Codex plugin
     dist/letz-tools-claude-plugin.zip   Claude plugin (Customize > Plugins > upload)
     dist/letz-tools-claude.zip          Claude skill (Customize > Skills > upload)
-    dist/letz-tools-gemini.zip          Gemini app skill (Customize > Skills > Create > Upload)
+    dist/luxembourgish-writing.zip      Gemini app skill (Customize > Skills > Create > Upload)
 
 The marketplaces install straight from the repository, so a build must not add
 anything the repository lacks: every package is a copy of tracked files.
@@ -117,7 +117,8 @@ def main():
     archive(plugin, out / 'letz-tools-chatgpt.zip')
     archive(claude_plugin, out / 'letz-tools-claude-plugin.zip')
     archive(claude, out / 'letz-tools-claude.zip')
-    archive(gemini, out / 'letz-tools-gemini.zip')
+    # Gemini reads the skill's folder name from the ZIP's file name and requires it to equal the name in SKILL.md.
+    archive(gemini, out / f'{SKILL.name}.zip')
     shutil.rmtree(stage)
 
 
