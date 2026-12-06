@@ -194,6 +194,7 @@ def compile_spelling(allow_partial):
 # ---------------------------------------------------------------- dictionary
 
 NO_SPACE_BEFORE = re.compile(r'^[.,;:!?)\]…»“”%]+$')
+NO_SPACE_BEFORE_PREFIX = re.compile(r'^[.,;:!?)\]…»“”%]+')
 NO_SPACE_AFTER = ("'", '’', '(', '[', '„', '«')
 
 
@@ -312,7 +313,16 @@ def convert_infobox(element):
     put(box, 'notes', notes)
     free = []
     for block in element.findall('freeFormText'):
-        item = {'lang': block.get('lang'), 'text': ' '.join(''.join(block.itertext()).split())}
+        text = ''
+        for child in block:
+            piece = ' '.join(''.join(child.itertext()).split())
+            if not piece:
+                continue
+            glued = bool(NO_SPACE_BEFORE_PREFIX.match(piece)) or text.endswith(NO_SPACE_AFTER)
+            text += piece if not text or glued else ' ' + piece
+        if not text:
+            text = ' '.join(''.join(block.itertext()).split())
+        item = {'lang': block.get('lang'), 'text': text}
         put(item, 'links', links(block))
         free.append(item)
     put(box, 'text', free)
@@ -390,7 +400,37 @@ def table(element):
     children = list(element)
     if not children:
         return (element.text or '').strip()
-    return {child.tag: table(child) for child in children}
+    result = {}
+    for child in children:
+        if child.tag in result:
+            raise ValueError(f'Duplicate <{child.tag}> inside <{element.tag}>')
+        result[child.tag] = table(child)
+    return result
+
+
+def verb_tables(element):
+    """Split verbs with two auxiliaries (hunn/sinn) into one table per paradigm."""
+    shared, groups = {}, []
+    for child in element:
+        if child.tag == 'auxiliaryVerb':
+            groups.append([child])
+        elif groups:
+            groups[-1].append(child)
+        else:
+            if child.tag in shared:
+                raise ValueError(f'Duplicate <{child.tag}> before <auxiliaryVerb> in {element.get("id")}')
+            shared[child.tag] = table(child)
+    if not groups:
+        return [table(element)]
+    tables = []
+    for group in groups:
+        paradigm = dict(shared)
+        for child in group:
+            if child.tag in paradigm:
+                raise ValueError(f'Duplicate <{child.tag}> in verb paradigm {element.get("id")}')
+            paradigm[child.tag] = table(child)
+        tables.append(paradigm)
+    return tables
 
 
 def compile_tables():
@@ -398,13 +438,14 @@ def compile_tables():
     for _, element in ET.iterparse(SOURCES / 'lod-tables' / 'new_lod-tab.xml'):
         if element.tag not in kinds:
             continue
-        kinds[element.tag] += 1
-        record = {'id': element.get('id'), 'kind': 'verb' if element.tag == 'verbConjugation' else 'adjective'}
+        base = {'id': element.get('id'), 'kind': 'verb' if element.tag == 'verbConjugation' else 'adjective'}
         for key, value in element.attrib.items():
             if key != 'id':
-                record[key] = value
-        record['table'] = table(element)
-        lines.append(dumps(record))
+                base[key] = value
+        tables = verb_tables(element) if element.tag == 'verbConjugation' else [table(element)]
+        for parsed in tables:
+            kinds[element.tag] += 1
+            lines.append(dumps({**base, 'table': parsed}))
         element.clear()
     return write_shards('forms', lines, wrap=True), {'verb_tables': kinds['verbConjugation'], 'adjective_tables': kinds['adjDeclension']}
 

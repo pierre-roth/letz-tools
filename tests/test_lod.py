@@ -183,3 +183,22 @@ def test_a_word_with_an_entry_returns_that_entry_and_translation_notes_are_searc
     assert [(e['id'], e['matched_as']) for e in found['entries']] == [('LEIF1', 'note on a translation')]
     assert Dictionary(tmp_path).lookup('lieb', language='de')['entries'][0]['matched_as'] == 'translation'
 
+
+def test_batched_lookup_and_forms_match_single_calls_and_compact_keeps_infobox_notes(lod, tmp_path):
+    from letztools.cli import compact_lookup
+    assert lod.lookup_many(['Buch', 'geet', 'Xylofon']) == [lod.lookup(q) for q in ('Buch', 'geet', 'Xylofon')]
+    assert lod.lookup_many(['book', 'street'], language='en', limit=2) == [
+        lod.lookup(q, language='en', limit=2) for q in ('book', 'street')]
+    assert lod.forms_many(['goen', 'BUCH1', 'NOPE9']) == [lod.forms(q) for q in ('goen', 'BUCH1', 'NOPE9')]
+    assert len(lod.lookup_many(q for q in ('Buch', 'geet'))) == len(lod.forms_many(iter(['goen', 'Buch']))) == 2
+    noted = entry('NOTE1', 'Test', infoboxes=[
+        {'label': 'usage', 'text': [{'lang': 'lb', 'text': 'A helpful note.'}]},
+        {'label': 'grammar', 'notes': [{'type': 'townNRule'}]},
+        {'label': 'variants', 'lists': [{'type': 'variant', 'items': [{'links': [{'id': 'X1', 'lemma': 'X'}]}]}]},
+    ])
+    write_bundle(tmp_path, {'lod': {'lod-1.json': json_lines(ENTRIES + [noted])}, 'lod-tables': {'forms-1.json': json_lines(TABLES)}})
+    comp = compact_lookup(Dictionary(tmp_path).lookup('Test'))
+    boxes = comp['entries'][0]['infoboxes']
+    assert [b['label'] for b in boxes] == ['usage', 'grammar']
+    assert all('lists' not in b for b in boxes)
+

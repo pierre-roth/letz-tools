@@ -36,6 +36,12 @@ def _space(text):
     return re.sub(r'\s+', ' ', text).strip()
 
 
+def _fold_with_map(text):
+    """`_fold(text)` and, for each of its characters, the index in `text` it came from («ß» folds to two)."""
+    pieces = [_fold(char) for char in text]
+    return ''.join(pieces), [index for index, piece in enumerate(pieces) for _ in piece]
+
+
 class OrthographyGuide:
     def __init__(self, path=None):
         self.path = path
@@ -97,36 +103,35 @@ class OrthographyGuide:
         asked = query.removeprefix('§').replace(' ', '').rstrip('.')
         numbered = {asked} if re.fullmatch(SECTION, asked) else set()
         if numbered & {s['section'] for s in sections}:
-            sections = [s for s in sections if s['section'] in numbered]     # asked for by its number: only that one
-        ranked = []
-        for section, words in zip(sections, documents):
-            if section['section'] in numbered:
-                ranked.append((1000.0, section))
-                continue
-            if not section['text'].strip():
-                continue
-            matches = terms & words
-            title_terms = set(_tokens(contexts[section['section']]))
-            # A compound may be split in a heading: «Groussschreiwung» ~ «Grouss- a Klengschreiwung».
-            partial = {t for t in terms - matches if len(t) >= 8 and any(len(w) >= 5 and w in t for w in title_terms)}
-            if not matches and not partial:
-                continue
-            score = sum(math.log(1 + len(sections) / (1 + frequency[t])) * (3 if t in title_terms else 1) for t in matches)
-            score += sum(math.log(1 + len(sections)) for _ in partial)
-            score *= (len(matches) + len(partial)) / max(1, len(terms))
-            phrase = ' '.join(_tokens(search_query))
-            if phrase and phrase in ' '.join(_tokens(contexts[section['section']])):
-                score += 10
-            ranked.append((score, section))
+            ranked = [(1000.0, s) for s in sections if s['section'] in numbered]
+        else:
+            ranked = []
+            for section, words in zip(sections, documents):
+                if not section['text'].strip():
+                    continue
+                matches = terms & words
+                title_terms = set(_tokens(contexts[section['section']]))
+                # A compound may be split in a heading: «Groussschreiwung» ~ «Grouss- a Klengschreiwung».
+                partial = {t for t in terms - matches if len(t) >= 8 and any(len(w) >= 5 and w in t for w in title_terms)}
+                if not matches and not partial:
+                    continue
+                score = sum(math.log(1 + len(sections) / (1 + frequency[t])) * (3 if t in title_terms else 1) for t in matches)
+                score += sum(math.log(1 + len(sections)) for _ in partial)
+                score *= (len(matches) + len(partial)) / max(1, len(terms))
+                phrase = ' '.join(_tokens(search_query))
+                if phrase and phrase in ' '.join(_tokens(contexts[section['section']])):
+                    score += 10
+                ranked.append((score, section))
         ranked.sort(key=lambda pair: -pair[0])
         hits = []
         for score, section in ranked[:limit]:
             hit = dict(section)
             text = _space(section['text'])
-            folded = _fold(text)
-            positions = [folded.find(term) for term in terms if folded.find(term) >= 0]
             if score >= 1000:
                 positions = [0]
+            else:
+                folded, index_map = _fold_with_map(text)
+                positions = [index_map[pos] for term in terms if (pos := folded.find(term)) >= 0]
             start = max(0, min(positions, default=0) - 160)
             hit['excerpt'] = ('…' if start else '') + text[start:start + 900] + ('…' if len(text) > start + 900 else '')
             if not text:

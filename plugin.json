@@ -32,5 +32,16 @@
     }
   },
   "name": "letz-tools",
-  "version": "0.2.0"
+  "version": "0.2.1",
+  "license": "MIT",
+  "homepage": "https://github.com/pierre-roth/letz-tools",
+  "repository": "https://github.com/pierre-roth/letz-tools",
+  "keywords": [
+    "luxembourgish",
+    "lëtzebuergesch",
+    "spelling",
+    "dictionary",
+    "orthography",
+    "writing"
+  ]
 }

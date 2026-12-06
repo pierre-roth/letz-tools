@@ -220,27 +220,59 @@ class Dictionary:
                 found.setdefault(record['id'], []).append(record)
         return found
 
-    def _search(self, query, language):
-        """Matches as (sort key, label, matching sense ids, entry), best first."""
-        folded = query.casefold()
-        needle = [_needle(query)]
-        ranked = {}
-        for entry in records('lod', needle, self.folder):
-            if language == 'lb':
-                rank = _rank_lb(entry, query, folded)
-                if rank:
-                    ranked[entry['id']] = ((rank[0],), rank[1], (), entry)
-            else:
-                rank = _rank_translation(entry, language, folded)
-                if rank:
-                    ranked[entry['id']] = (*rank, entry)
+    def _search(self, queries, language):
+        """For each query its matches as (sort key, label, matching sense ids, entry), best first.
+
+        The queries share one pass over the bundled files.
+        """
+        folded = {query: query.casefold() for query in queries}
+        if not folded:
+            return {}
+        needles = list({_needle(query) for query in folded})
+        ranked = {query: {} for query in folded}
+        for entry in records('lod', needles, self.folder):
+            for query, found in ranked.items():
+                if language == 'lb':
+                    rank = _rank_lb(entry, query, folded[query])
+                    if rank:
+                        found[entry['id']] = ((rank[0],), rank[1], (), entry)
+                else:
+                    rank = _rank_translation(entry, language, folded[query])
+                    if rank:
+                        found[entry['id']] = (*rank, entry)
         if language == 'lb':
-            form_ids = {r['id'] for r in records('lod-tables', needle, self.folder)
-                        if any(f.casefold() == folded for f in _table_forms(r))}
-            missing = {i for i in form_ids if i not in ranked or ranked[i][0][0] > 2}
-            for lod_id, entry in self._by_id(missing).items():
-                ranked[lod_id] = ((2,), 'inflected form', (), entry)
-        return sorted(ranked.values(), key=lambda m: (m[0], len(m[3]['lemma']), m[3]['lemma'].casefold(), m[3]['id']))
+            form_of = {query: set() for query in folded}
+            for record in records('lod-tables', needles, self.folder):
+                forms = {form.casefold() for form in _table_forms(record)}
+                for query, ids in form_of.items():
+                    known = ranked[query].get(record['id'])
+                    if folded[query] in forms and (known is None or known[0][0] > 2):
+                        ids.add(record['id'])
+            entries = self._by_id(lod_id for ids in form_of.values() for lod_id in ids)
+            for query, ids in form_of.items():
+                for lod_id in ids & entries.keys():
+                    ranked[query][lod_id] = ((2,), 'inflected form', (), entries[lod_id])
+        return {query: sorted(found.values(), key=lambda m: (m[0], len(m[3]['lemma']), m[3]['lemma'].casefold(), m[3]['id']))
+                for query, found in ranked.items()}
+
+    @staticmethod
+    def _result(query, matches, source, limit, language, *, forms_only=False, exact_first=False):
+        result = {'status': 'ok', 'query': query, 'language': language, 'entries': [], 'source': dict(source)}
+        exact = [m for m in matches if m[0][0] <= 1]
+        if forms_only:
+            # The word itself and the entries it is a form of: «hu» is a lemma and a form of «hunn».
+            close = [m for m in matches if m[0][0] <= 2]
+            result['match_selection'] = 'exact_lemma' if exact else 'inflected_form' if close else 'related_search_results'
+            matches = close or matches
+        result['total_matches'] = len(matches)
+        if exact_first and language == 'lb' and any(m[0][0] <= 3 for m in matches):
+            matches = [m for m in matches if m[0][0] <= 3]
+        # Every exact Luxembourgish homograph is kept, even beyond the requested limit.
+        keep = max(limit, len(exact)) if language == 'lb' else limit
+        result['entries'] = [_present(entry, label, matched) for _, label, matched, entry in matches[:keep]]
+        if not result['entries']:
+            result.update(status='not_found', note='No LOD match; this is not proof of a spelling error.')
+        return result
 
     def lookup(self, query, limit=5, language='lb', exact_first=False):
         """Search Luxembourgish or DE/FR/EN/PT/NL translations in the bundled LOD.
@@ -248,38 +280,25 @@ class Dictionary:
         With `exact_first`, a Luxembourgish word that is itself a lemma, a form or
         an expression returns those entries only, not the longer words around it.
         """
-        return self._lookup(query, limit, language, exact_first=exact_first)
+        return self.lookup_many([query], limit, language, exact_first)[0]
 
-    def _lookup(self, query, limit, language, *, forms_only=False, exact_first=False):
-        if not isinstance(query, str) or not query.strip():
+    def lookup_many(self, queries, limit=5, language='lb', exact_first=False):
+        """`lookup` for several queries, reading the bundled files once."""
+        queries = list(queries)
+        if not all(isinstance(query, str) and query.strip() for query in queries):
             raise ValueError('Enter a word or expression to look up')
         if language not in LANGUAGES:
             raise ValueError('LOD search language must be lb, de, fr, en, pt or nl')
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 20:
             raise ValueError('LOD result limit must be between 1 and 20')
-        query = _clean(query)
-        result = {'status': 'unavailable', 'query': query, 'language': language, 'entries': []}
+        queries = [_clean(query) for query in queries]
         try:
-            result['source'] = self._source()
-            matches = self._search(query, language)
-            exact = [m for m in matches if m[0][0] <= 1]
-            if forms_only:
-                # The word itself and the entries it is a form of: «hu» is a lemma and a form of «hunn».
-                close = [m for m in matches if m[0][0] <= 2]
-                result['match_selection'] = 'exact_lemma' if exact else 'inflected_form' if close else 'related_search_results'
-                matches = close or matches
-            result['total_matches'] = len(matches)
-            if exact_first and language == 'lb' and any(m[0][0] <= 3 for m in matches):
-                matches = [m for m in matches if m[0][0] <= 3]
-            # Every exact Luxembourgish homograph is kept, even beyond the requested limit.
-            keep = max(limit, len(exact)) if language == 'lb' else limit
-            result['entries'] = [_present(entry, label, matched) for _, label, matched, entry in matches[:keep]]
-            result['status'] = 'ok' if result['entries'] else 'not_found'
-            if not result['entries']:
-                result['note'] = 'No LOD match; this is not proof of a spelling error.'
+            source = self._source()
+            found = self._search(queries, language)
         except DataError as error:
-            result.update(status='unavailable', entries=[], error=str(error))
-        return result
+            return [{'status': 'unavailable', 'query': query, 'language': language, 'entries': [], 'error': str(error)}
+                    for query in queries]
+        return [self._result(query, found[query], source, limit, language, exact_first=exact_first) for query in queries]
 
     def examples(self, phrase, limit=10):
         """LOD's example sentences that contain a word or phrase, whatever entry they belong to.
@@ -327,34 +346,7 @@ class Dictionary:
             result['note'] = 'No LOD example sentence has this wording; that is not proof that it is wrong. Try another form of the word.'
         return result
 
-    def forms(self, word_or_id):
-        """Return LOD's own tables and noun plurals; no forms are generated.
-
-        An uppercase LOD ID ending in a number selects that entry directly.
-        A word prefers exact lemmas, keeping every homograph, then entries
-        of which it is an inflected form. Persons p1..p6 follow LOD.
-        """
-        if not isinstance(word_or_id, str) or not word_or_id.strip():
-            raise ValueError('Enter a word or LOD entry ID')
-        value = _clean(word_or_id)
-        if re.fullmatch(r'[A-Z][A-Z0-9_\-]*[0-9]', value):
-            result = {'status': 'unavailable', 'query': value, 'entries': []}
-            try:
-                result['source'] = self._source()
-                found = self._by_id([value])
-                result['entries'] = [_present(found[value], 'entry id')] if value in found else []
-                result['status'] = 'ok' if result['entries'] else 'not_found'
-            except DataError as error:
-                result['error'] = str(error)
-            if result['status'] == 'not_found':         # «COVID-19» looks like an ID but is a word
-                result = self._lookup(value, 5, 'lb', forms_only=True)
-        else:
-            result = self._lookup(value, 5, 'lb', forms_only=True)
-        try:
-            tables = self._tables(entry['id'] for entry in result['entries'])
-        except DataError as error:
-            result.update(status='unavailable', error=str(error), entries=[])
-            tables = {}
+    def _attach_forms(self, result, tables):
         for entry in result['entries']:
             own = tables.get(entry['id'], [])
             entry['conjugation'] = [{k: v for k, v in t.items() if k not in ('id', 'kind')} for t in own if t['kind'] == 'verb']
@@ -376,3 +368,32 @@ class Dictionary:
                                       or any(facts.get('past_participle') for facts in entry['grammar']))
         result['person_labels'] = PERSONS
         return result
+
+    def forms(self, word_or_id):
+        """Return LOD's own tables and noun plurals; no forms are generated.
+
+        An uppercase LOD ID ending in a number selects that entry directly.
+        A word prefers exact lemmas, keeping every homograph, then entries
+        of which it is an inflected form. Persons p1..p6 follow LOD.
+        """
+        return self.forms_many([word_or_id])[0]
+
+    def forms_many(self, queries):
+        """`forms` for several words or entry IDs, reading the bundled files once."""
+        queries = list(queries)
+        if not all(isinstance(query, str) and query.strip() for query in queries):
+            raise ValueError('Enter a word or LOD entry ID')
+        queries = [_clean(query) for query in queries]
+        try:
+            source = self._source()
+            by_id = self._by_id(query for query in queries if re.fullmatch(r'[A-Z][A-Z0-9_\-]*[0-9]', query))
+            # What is not an entry ID is searched as a word: «COVID-19» looks like an ID but is a word.
+            found = self._search([query for query in queries if query not in by_id], 'lb')
+            results = [{'status': 'ok', 'query': query, 'entries': [_present(by_id[query], 'entry id')], 'source': dict(source)}
+                       if query in by_id else self._result(query, found[query], source, 5, 'lb', forms_only=True)
+                       for query in queries]
+            tables = self._tables(entry['id'] for result in results for entry in result['entries'])
+        except DataError as error:
+            results = [{'status': 'unavailable', 'query': query, 'entries': [], 'error': str(error)} for query in queries]
+            tables = {}
+        return [self._attach_forms(result, tables) for result in results]

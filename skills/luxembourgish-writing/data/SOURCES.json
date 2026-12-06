@@ -45,7 +45,7 @@
     "lod-6.json",
     "lod-7.json"
    ],
-   "bundled_bytes": 24480327,
+   "bundled_bytes": 24480242,
    "entries": 33941,
    "meanings": 38735,
    "examples": 58962
@@ -64,8 +64,8 @@
     "forms-2.json",
     "forms-3.json"
    ],
-   "bundled_bytes": 10304644,
-   "verb_tables": 6204,
+   "bundled_bytes": 10446287,
+   "verb_tables": 6341,
    "adjective_tables": 3647
   },
   "guide": {

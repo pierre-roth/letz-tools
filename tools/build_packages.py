@@ -8,6 +8,7 @@
 
 The marketplaces install straight from the repository, so a build must not add
 anything the repository lacks: every package is a copy of tracked files.
+Antigravity installs from the repository as well and takes no archive.
 """
 from __future__ import annotations
 
@@ -89,7 +90,7 @@ def main():
 
     plugin = stage / 'chatgpt'
     copy_tree(SKILL, plugin / 'skills' / SKILL.name)
-    manifest = json.loads((ROOT / 'plugin.json').read_text())
+    manifest = json.loads((ROOT / 'plugin.json').read_text(encoding='utf-8'))
     (plugin / 'plugin.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     copy_tree(ROOT / '.codex-plugin', plugin / '.codex-plugin')
     copy_tree(ROOT / 'assets', plugin / 'assets', skip={'brand'})

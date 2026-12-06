@@ -23,11 +23,18 @@
     "brandColorDark": "#a0bfff"
   },
   "name": "letz-tools",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Luxembourgish spelling, n-rule, LOD dictionary and the official orthography guide, bundled to work offline.",
   "author": {
     "name": "Pierre Roth"
   },
-  "keywords": [],
+  "keywords": [
+    "luxembourgish",
+    "lëtzebuergesch",
+    "spelling",
+    "dictionary",
+    "orthography",
+    "writing"
+  ],
   "skills": "./skills"
 }

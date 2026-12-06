@@ -1,0 +1,17 @@
+{
+  "name": "letz-tools",
+  "displayName": "LëtzTools",
+  "version": "0.2.1",
+  "description": "Write, translate and proofread Luxembourgish offline with the official spellchecker.lu word list, LOD dictionary and orthography guide.",
+  "logo": "assets/icon.png",
+  "author": {
+    "name": "Pierre Roth"
+  },
+  "homepage": "https://github.com/pierre-roth/letz-tools",
+  "repository": "https://github.com/pierre-roth/letz-tools",
+  "suggestedPrompts": [
+    "Proofread this Luxembourgish text without changing its meaning.",
+    "Draft a professional email in Luxembourgish.",
+    "Explain this Luxembourgish spelling and cite the relevant rule."
+  ]
+}

@@ -26,18 +26,26 @@ def skill_files(skip=()):
 
 
 def test_versions_and_names_agree():
-    version = next(line.split('"')[1] for line in (ROOT / 'pyproject.toml').read_text().splitlines() if line.startswith('version = '))
+    version = next(line.split('"')[1] for line in (ROOT / 'pyproject.toml').read_text(encoding='utf-8').splitlines() if line.startswith('version = '))
     claude = load('.claude-plugin/plugin.json')
     entry, = load('.claude-plugin/marketplace.json')['plugins']
-    manifests = [claude, load('plugin.json'), load('.codex-plugin/plugin.json'), load('gemini-extension.json')]
+    agents_entry, = load('.agents/plugins/marketplace.json')['plugins']
+    agy = load('.antigravity-plugin/plugin.json')
+    root_manifest = load('plugin.json')
+    codex = load('.codex-plugin/plugin.json')
+    manifests = [claude, root_manifest, codex, agy]
     assert entry['source'] == './'
+    assert agents_entry['name'] == 'letz-tools' and agents_entry['source'] == {'source': 'local', 'path': './'}
     assert {m['name'] for m in manifests} == {entry['name']} == {'letz-tools'}
     assert {m['version'] for m in manifests} | {entry['version']} == {version}
-    assert f"__version__ = '{version}'" in (SKILL / 'scripts' / 'letztools' / '__init__.py').read_text()
+    assert root_manifest['license'] == 'MIT' and root_manifest['keywords'] and codex['keywords']
+    assert agy['displayName'] == 'LëtzTools' and 1 <= len(agy['suggestedPrompts']) <= 3
+    assert f"__version__ = '{version}'" in (SKILL / 'scripts' / 'letztools' / '__init__.py').read_text(encoding='utf-8')
 
 
 def test_descriptions_do_not_promise_live_checks():
-    for path in ['.claude-plugin/plugin.json', '.claude-plugin/marketplace.json', 'plugin.json', '.codex-plugin/plugin.json', 'gemini-extension.json']:
+    for path in ['.claude-plugin/plugin.json', '.claude-plugin/marketplace.json', '.agents/plugins/marketplace.json',
+                 '.antigravity-plugin/plugin.json', 'plugin.json', '.codex-plugin/plugin.json']:
         text = (ROOT / path).read_text(encoding='utf-8').lower()
         assert 'live' not in text and 'permission' not in text, path
 
@@ -61,6 +69,8 @@ def test_referenced_icons_exist():
     codex = load('.codex-plugin/plugin.json')['interface']
     for key in ['logo', 'logoDark', 'composerIcon', 'composerIconDark']:
         assert (ROOT / codex[key]).is_file()
+    agy = load('.antigravity-plugin/plugin.json')
+    assert (ROOT / agy['logo']).is_file()
     readme = (ROOT / 'README.md').read_text(encoding='utf-8')
     for image in ['assets/brand/letztools-wordmark-on-dark.svg', 'assets/brand/letztools-wordmark-on-light.svg']:
         assert image in readme and (ROOT / image).is_file()
@@ -75,7 +85,7 @@ def test_skill_frontmatter_fits_every_host():
 
 
 def test_no_symlinks_in_installed_files():
-    for base in [SKILL, ROOT / '.claude-plugin', ROOT / 'assets']:
+    for base in [SKILL, ROOT / '.claude-plugin', ROOT / '.antigravity-plugin', ROOT / '.agents', ROOT / 'assets']:
         assert not [p for p in base.rglob('*') if p.is_symlink()]
 
 

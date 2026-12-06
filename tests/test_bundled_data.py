@@ -131,6 +131,22 @@ def test_lookup_forms_and_rules_commands_on_real_data():
     assert code == 1 and invalid['status'] == 'invalid_request'
 
 
+def test_dual_auxiliary_verbs_and_usage_infoboxes_are_preserved():
+    code, dual = run('forms', 'fléien', 'abriechen')
+    assert code == 0
+    for item in dual['results']:
+        auxiliaries = {c['table']['auxiliaryVerb'] for c in item['entries'][0]['conjugation']}
+        assert auxiliaries == {'hunn', 'sinn'}, item['query']
+    code, note = run('lookup', 'Äerdbier')
+    assert code == 0
+    boxes = note['entries'][0].get('infoboxes', [])
+    assert boxes and any('Äerdbier, wann et' in block['text'] for box in boxes for block in box.get('text', []))
+    code, place = run('lookup', 'Aalt Geriicht')
+    assert code == 0
+    place_boxes = place['entries'][0].get('infoboxes', [])
+    assert any("D'Aalt Geriicht" in block['text'] for box in place_boxes for block in box.get('text', []))
+
+
 def test_dictionary_keeps_homographs_and_finds_inflected_forms():
     lod = Dictionary()
     assert len([e for e in lod.lookup('an')['entries'] if e['lemma'] == 'an']) >= 2

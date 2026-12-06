@@ -72,3 +72,10 @@ def test_contents_lists_headings_with_pages(tmp_path):
     assert guide(tmp_path).contents('9')['status'] == 'not_found'
     assert guide(tmp_path).contents('abc')['status'] == 'invalid_request'
     assert OrthographyGuide(tmp_path / 'absent.json').contents()['status'] == 'unavailable'
+
+
+def test_excerpt_offsets_stay_accurate_after_sharp_s(tmp_path):
+    prefix = 'Straße ' * 40
+    book = guide(tmp_path, [sample('4.3.4.2', prefix + 'Targetword follows here.', 'Synthetic sharp s')])
+    hit = book.search('Targetword')['hits'][0]
+    assert 'Targetword follows here.' in hit['excerpt']

@@ -48,12 +48,16 @@ def compact_lookup(result):
         boxes = []
         for box in entry.get('infoboxes', []):
             # Variant lists are already given under `variants`.
-            box['lists'] = [group for group in box.get('lists', []) if group.get('type') not in VARIANT_LISTS]
-            for group in box['lists']:
+            lists = [group for group in box.get('lists', []) if group.get('type') not in VARIANT_LISTS]
+            for group in lists:
                 if len(group['items']) > MAX_BOX_ITEMS:
                     group['items_total'] = len(group['items'])
                     group['items'] = group['items'][:MAX_BOX_ITEMS]
-            if box['lists']:
+            if lists:
+                box['lists'] = lists
+            else:
+                box.pop('lists', None)
+            if lists or box.get('text') or box.get('notes') or box.get('external'):
                 boxes.append(box)
         entry['infoboxes'] = boxes
         for key in ('categories', 'synonym_groups', 'other_synonyms') + tuple(k for k in ('variants', 'infoboxes') if not entry.get(k)):
@@ -146,7 +150,7 @@ def parser():
     examples.add_argument('--limit', type=int, default=10)
     rules = commands.add_parser('rules', help='Search the official orthography guide')
     rules.add_argument('query')
-    rules.add_argument('--limit', type=int, default=4)
+    rules.add_argument('--limit', type=int, default=4, help='sections to return (default 4, at most 5)')
     rule = commands.add_parser('rule', help='Read a numbered official orthography section')
     rule.add_argument('section')
     contents = commands.add_parser('contents', help='List the sections of the orthography guide')
@@ -169,11 +173,10 @@ def main(argv=None):
                     del finding['start'], finding['end']
         elif args.command == 'lookup':
             limit = args.limit if args.limit is not None else (3 if args.language == 'lb' else 5)
-            results = [Dictionary().lookup(query, limit=limit, language=args.language, exact_first=args.limit is None)
-                       for query in args.query]
+            results = Dictionary().lookup_many(args.query, limit=limit, language=args.language, exact_first=args.limit is None)
             result = several(results if args.full else [compact_lookup(item) for item in results])
         elif args.command == 'forms':
-            result = several([compact_forms(Dictionary().forms(query)) for query in args.query])
+            result = several([compact_forms(item) for item in Dictionary().forms_many(args.query)])
         elif args.command == 'examples':
             result = Dictionary().examples(args.phrase, args.limit)
         elif args.command == 'rules':
