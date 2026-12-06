@@ -12,22 +12,11 @@ service, and there is no account, API key or server to set up.
 
 ## Install
 
-- **ChatGPT desktop:** open **Plugins › Add › Add a marketplace**. Paste
-  `https://github.com/pierre-roth/letz-tools` into **Source** and leave the other
-  fields blank. Open the marketplace, select **Install** next to **LëtzTools**,
-  and use it in **Work** or **Codex** on that computer.
-- **Claude (chat and Cowork):** open **Customize › Plugins**, choose **Add marketplace**,
-  enter `pierre-roth/letz-tools`, then install **LëtzTools**. On Team and Enterprise
-  plans, an owner can add it for everyone under **Organization settings › Plugins & skills**.
-- **Gemini (web and Mac app):** download
-  [letz-tools-gemini.zip](https://github.com/pierre-roth/letz-tools/releases/latest/download/letz-tools-gemini.zip).
-  On [gemini.google.com](https://gemini.google.com) open **Customize › Skills**, choose
-  **Create › Upload**, select the ZIP, then **Upload** and **Create**. Google currently
-  offers skills to personal accounts (18+); colleagues can receive it through **Share skill**.
-- **ChatGPT workspaces:** an admin can [import the same marketplace from GitHub](https://help.openai.com/en/articles/20001504-importing-and-syncing-plugin-marketplaces-from-github)
-  so colleagues can install **LëtzTools** from **Plugins**.
-- **Command line:** Claude Code `/plugin install letz-tools --marketplace pierre-roth/letz-tools` ·
-  Gemini CLI `gemini extensions install https://github.com/pierre-roth/letz-tools`
+| App | Install it | For your team |
+| --- | --- | --- |
+| **ChatGPT**<br>desktop app | 1. Open **Plugins › Add › Add a marketplace**.<br>2. Paste `https://github.com/pierre-roth/letz-tools` into **Source** and leave the other fields blank.<br>3. Open the marketplace and select **Install** next to **LëtzTools**.<br>4. Use it in **Work** or **Codex** on that computer. | A workspace admin can [import the same marketplace from GitHub](https://help.openai.com/en/articles/20001504-importing-and-syncing-plugin-marketplaces-from-github), so colleagues can install **LëtzTools** from **Plugins**. |
+| **Claude**<br>chat and Cowork | 1. Open **Customize › Plugins** and choose **Add marketplace**.<br>2. Enter `pierre-roth/letz-tools`.<br>3. Install **LëtzTools**. | On Team and Enterprise plans, an owner can add it for everyone under **Organization settings › Plugins & skills**. |
+| **Gemini**<br>web and Mac app | 1. Download [letz-tools-gemini.zip](https://github.com/pierre-roth/letz-tools/releases/latest/download/letz-tools-gemini.zip).<br>2. On [gemini.google.com](https://gemini.google.com) open **Customize › Skills** and choose **Create › Upload**.<br>3. Select the ZIP, then **Upload** and **Create**. | Colleagues can receive it through **Share skill**. Google currently offers skills to personal accounts (18+). |
 
 Try: “Improve this Luxembourgish email without changing its meaning.”
 
