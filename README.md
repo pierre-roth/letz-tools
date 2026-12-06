@@ -2,6 +2,7 @@
   <source media="(prefers-color-scheme: dark)" srcset="assets/brand/letztools-wordmark-on-dark.svg">
   <img src="assets/brand/letztools-wordmark-on-light.svg" width="340" alt="LëtzTools">
 </picture>
+<br><br>
 
 Write and proofread Luxembourgish in ChatGPT, Claude and Gemini. LëtzTools gives the
 assistant the official references: it reads the official orthography guide, marks what
