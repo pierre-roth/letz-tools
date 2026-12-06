@@ -1,248 +1,378 @@
-"""Small client for the official, public Lëtzebuerger Online Dictionnaire.
+"""Offline lookups in the bundled Lëtzebuerger Online Dictionnaire (LOD).
 
-Routes: https://lod.lu/api/doc (OpenAPI); query parameters and table fields
-are also used by LOD's own public frontend. No API key or dataset download.
-Typed translation parts, sense-level attributes and related-entry references
-are retained: a synonym or a related entry is not automatically a variant.
+The data is LOD's own open dataset (CC0), converted without interpretation:
+homographs stay separate entries, senses keep their register and examples, and
+inflection tables are LOD's tables rather than generated forms. `not_found`
+describes a dictionary search; it never proves that a word is wrong.
 """
 from __future__ import annotations
 
+import json
 import re
-from urllib.parse import quote, urlencode
+import unicodedata
+from urllib.parse import quote
 
-API = "https://lod.lu/api/lb"
-DOCUMENTATION = "https://lod.lu/api/doc"
-LANGUAGES = {"lb", "de", "fr", "en", "pt"}
+from .data import DataError, records, sources
 
-
-class LODResponseError(ValueError):
-    """The server replied, but not with the documented frontend data shape."""
-
-
-def _source(url):
-    return {"name": "Lëtzebuerger Online Dictionnaire (LOD)", "url": url,
-            "documentation": DOCUMENTATION}
+LANGUAGES = ('lb', 'de', 'fr', 'en', 'pt', 'nl')
+PERSONS = {'p1': 'ech', 'p2': 'du', 'p3': 'hien/si/hatt', 'p4': 'mir', 'p5': 'dir', 'p6': 'si'}
+VARIANT_LISTS = ('variant', 'variants')
+SIMPLE_TENSES = ('present', 'pastSimple', 'presentSimple')
 
 
-def _text(parts):
-    """Render LOD word parts, including its explicit punctuation join flag."""
-    rendered = ""
-    for part in parts or []:
-        if not isinstance(part, dict):
-            continue
-        content = part.get("content")
-        if not isinstance(content, str):
-            content = _text(part.get("parts", []))
-        if not content or part.get("type") == "attribute":
-            continue
-        if rendered and not part.get("joinWithPreviousWord"):
-            rendered += " "
-        rendered += content
+def _needle(text):
+    """How `text` appears inside the stored JSON, case-folded for a quick scan."""
+    return json.dumps(text, ensure_ascii=False)[1:-1].casefold()
+
+
+def _clean(query):
+    """Composed accents and the straight apostrophe LOD uses."""
+    return unicodedata.normalize('NFC', query.strip()).replace('’', "'").replace('‘', "'")
+
+
+def _meanings(entry):
+    for structure in entry['structures']:
+        for unit in structure['units']:
+            for meaning in unit['meanings']:
+                yield structure, unit, meaning
+
+
+def _own_forms(entry):
+    """Forms printed in the entry itself: n-rule form, plurals, participles."""
+    forms = [entry.get('n_rule_form')]
+    for structure in entry['structures']:
+        forms += structure.get('past_participle', [])
+        for item in structure.get('plural', []):
+            forms += [item.get('form'), item.get('n_rule_form')]
+    for _, _, meaning in _meanings(entry):
+        for item in meaning.get('plural', []):
+            forms += [item.get('form'), item.get('n_rule_form')]
+    return [f for f in forms if f]
+
+
+def _cells(node):
+    if isinstance(node, dict):
+        for value in node.values():
+            yield from _cells(value)
+    elif node:
+        yield node
+
+
+def _table_forms(record):
+    """Single-word forms of a table; compound tenses repeat the participle."""
+    table = record['table']
+    cells = []
+    if record['kind'] == 'verb':
+        cells += [table.get('infinitive'), table.get('pastParticiple')]
+        for mood in ('indicative', 'conditional', 'imperative'):
+            for tense, persons in (table.get(mood) or {}).items():
+                if tense in SIMPLE_TENSES:
+                    cells += list(_cells(persons))
+    else:
+        cells += list(_cells(table))
+    forms = set()
+    for cell in cells:
+        for form in str(cell or '').split(' / '):
+            form = form.strip().rstrip('!').strip()
+            if form and ' ' not in form:
+                forms.add(form)
+    return forms
+
+
+def _rank_lb(entry, query, folded):
+    lemma = entry['lemma']
+    if lemma == query:
+        return 0, 'lemma'
+    if lemma.casefold() == folded:
+        return 1, 'lemma (different capitalisation)'
+    if any(form.casefold() == folded for form in _own_forms(entry)):
+        return 2, 'inflected form'
+    expressions = [e for _, _, m in _meanings(entry) for e in m.get('expression', [])]
+    if any(e.casefold() == folded for e in expressions):
+        return 3, 'expression'
+    word = re.compile(r'(?<!\w)' + re.escape(folded) + r'(?!\w)')
+    if any(word.search(e.casefold()) for e in expressions) or (' ' in lemma and word.search(lemma.casefold())):
+        return 5, 'expression containing the search term'
+    if lemma.casefold().startswith(folded) and len(folded) >= 3:
+        return 6, 'lemma beginning with the search term'
+    return None
+
+
+def _rank_translation(entry, language, folded):
+    """Best match of a translation term: (sort key, label, ids of the matching senses).
+
+    An exact term beats a term that only contains the search word. Among equals,
+    a plain sense comes before an idiom, neutral before marked register, and an
+    early sense of an everyday word before a late or marginal one.
+    """
+    word = re.compile(r'(?<!\w)' + re.escape(folded) + r'(?!\w)')
+    best, matched = None, []
+    senses = list(_meanings(entry))
+    for position, (structure, _, meaning) in enumerate(senses):
+        parts = [part for part in meaning.get('translations', {}).get(language, []) if part[0] in 'tc']
+        for order, (kind, text, *_) in enumerate(parts):
+            value = text.casefold()
+            bare = value[3:] if language == 'en' and value.startswith('to ') else value
+            if kind == 'c':                         # LOD's note that narrows a translation: «sehr geehrt» under «lieb»
+                if not word.search(value):
+                    continue
+                rank, label = 5, 'note on a translation'
+            elif value == folded or bare == folded:
+                rank, label = 1, 'translation'
+            elif word.search(value):
+                rank, label = (3 if len(value.split()) <= 3 else 4), 'translation containing the search term'
+            else:
+                continue
+            marked = bool(meaning.get('register') or structure.get('register'))
+            # Position in the entry, eased for entries with many senses: these are the everyday words.
+            key = (rank, bool(meaning.get('expression')), marked, position + order - min(len(senses), 20) / 4)
+            if meaning['id'] not in matched:
+                matched.append(meaning['id'])
+            if best is None or key < best[0]:
+                best = (key, label)
+    return (best[0], best[1], matched) if best else None
+
+
+def _render_translations(parts):
+    rendered = {}
+    for kind, text, *extra in parts:
+        key = {'t': 'terms', 'c': 'clarifier', 'f': 'function', 'd': 'definition'}.get(kind, kind)
+        rendered.setdefault(key, []).append(text + (f' ({extra[0]})' if extra else ''))
     return rendered
 
 
-def _observations(value, keys, path=""):
-    """Keep values and their scope without interpreting undocumented codes."""
-    found = []
-    if isinstance(value, dict):
-        for key, child in value.items():
-            location = f"{path}.{key}" if path else key
-            if key in keys and child:
-                found.append({"path": location, "value": child})
-            found.extend(_observations(child, keys, location))
-    elif isinstance(value, list):
-        for index, child in enumerate(value):
-            found.extend(_observations(child, keys, f"{path}[{index}]"))
-    return found
-
-
-def _labeled_variants(entry, source):
-    """Normalize only LOD's explicit variant/variants seeAlso labels.
-
-    Keep the original box, location and example flag: a variant note attached
-    to an example must not silently become an entry-wide equivalence.
-    """
+def _present(entry, match=None, matched=()):
+    """The entry as returned to the assistant: flat senses, typed parts kept."""
+    lod_id = entry['id']
+    result = {'id': lod_id, 'lemma': entry['lemma'],
+              'pos': '; '.join(dict.fromkeys(
+                  (s.get('pos') or '?') + (f"+{s['gender']}" if s.get('gender') else '')
+                  + (f" ({s['pos_type']})" if s.get('pos_type') else '') for s in entry['structures']))}
+    for key in ('ipa', 'n_rule_form', 'trademark'):
+        if entry.get(key):
+            result[key] = entry[key]
+    grammar, meanings = [], []
+    for index, structure in enumerate(entry['structures']):
+        facts = {k: structure[k] for k in ('pos', 'gender', 'pos_type', 'auxiliary', 'past_participle', 'plural',
+                                             'declension', 'scientific_name', 'register', 'see', 'synonyms') if structure.get(k)}
+        grammar.append(facts)
+        for unit in structure['units']:
+            for meaning in unit['meanings']:
+                sense = {'id': meaning['id']}
+                if meaning['id'] in matched:
+                    sense['matches_search'] = True
+                if len(entry['structures']) > 1:
+                    sense['structure'] = index
+                for key in ('number', 'expression', 'register', 'domain', 'declension', 'plural', 'see', 'synonyms'):
+                    if meaning.get(key):
+                        sense[key] = meaning[key]
+                notes = unit.get('grammar', []) + meaning.get('grammar', [])
+                if notes:
+                    sense['grammar'] = notes
+                sense['translations'] = {language: _render_translations(parts)
+                                         for language, parts in meaning.get('translations', {}).items()}
+                sense['examples'] = meaning.get('examples', [])
+                meanings.append(sense)
+    result['grammar'] = grammar
+    result['meanings'] = meanings
     variants = []
-    for observation in _observations(entry, {"seeAlso"}):
-        boxes = observation["value"]
-        if not isinstance(boxes, list):
-            continue
-        for index, box in enumerate(boxes):
-            if not isinstance(box, dict) or box.get("intro") not in {"variant", "variants"}:
-                continue
-            targets = []
-
-            def links(node):
-                if isinstance(node, dict):
-                    if node.get("tag") == "internalLink" and isinstance(node.get("idRef"), str):
-                        targets.append({"id": node["idRef"], "lemma": node.get("content"),
-                                        "evidence": node})
-                    for child in node.values():
-                        links(child)
-                elif isinstance(node, list):
-                    for child in node:
-                        links(child)
-
-            links(box.get("content", []))
-            variants.append({"path": f"{observation['path']}[{index}]", "value": box,
-                             "relation": box["intro"], "targets": targets,
-                             "concerns_example": box.get("concernsExample"),
-                             "source_entry_id": entry["lod_id"], "source": source})
-    return variants
+    for box in entry.get('infoboxes', []):
+        for group in box.get('lists', []):
+            if group.get('type') in VARIANT_LISTS:
+                for item in group['items']:
+                    variants += [{'relation': group['type'], **link} for link in item.get('links', [])]
+    result['variants'] = variants
+    result['infoboxes'] = entry.get('infoboxes', [])
+    result['synonym_groups'] = entry.get('synonym_groups', [])
+    result['other_synonyms'] = entry.get('other_synonyms', [])
+    result['categories'] = entry.get('categories', [])
+    result['links'] = {'entry': f"https://lod.lu/artikel/{quote(lod_id, safe='')}"}
+    if match:
+        result['matched_as'] = match
+    return result
 
 
-class LODClient:
-    def __init__(self, http=None):
-        if http is None:
-            from .common import HTTPClient
-            http = HTTPClient()
-        self.http = http
-        self._entries = {}
+class Dictionary:
+    """Search the bundled LOD entries and their inflection tables."""
 
-    def _entry(self, lod_id):
-        if lod_id not in self._entries:
-            url = f"{API}/entry/{quote(lod_id, safe='')}"
-            response = self.http.get_json(url)
-            if not isinstance(response, dict) or not isinstance(response.get("entry"), dict):
-                raise LODResponseError("LOD entry response has no entry object")
-            entry = response["entry"]
-            if not isinstance(entry.get("lemma"), str) or not entry.get("lod_id"):
-                raise LODResponseError("LOD entry response lacks its lemma or identity")
-            self._entries[lod_id] = entry
-        return self._entries[lod_id]
+    def __init__(self, folder=None):
+        self.folder = folder
 
-    @staticmethod
-    def _normalize(entry, match=None):
-        lod_id = entry["lod_id"]
-        source = _source(f"{API}/entry/{quote(lod_id, safe='')}")
-        meanings, translations, examples, grammar = [], [], [], []
-        structures = entry.get("microStructures", [])
-        if not isinstance(structures, list):
-            raise LODResponseError("LOD microStructures is not a list")
-        for mi, micro in enumerate(structures):
-            if not isinstance(micro, dict):
-                raise LODResponseError("LOD microstructure is not an object")
-            grammar.append({"microstructure_index": mi,
-                            **{k: v for k, v in micro.items() if k != "grammaticalUnits"}})
-            for gi, unit in enumerate(micro.get("grammaticalUnits", [])):
-                context = {"microstructure_index": mi, "grammatical_unit_index": gi,
-                           "grammar": {k: v for k, v in unit.items() if k != "meanings"}}
-                for meaning in unit.get("meanings", []):
-                    # Retain the original structured sense; register and variants can
-                    # be attached to a sense, an example, or a translation part.
-                    meanings.append({**meaning, "context": context})
-                    identity = meaning.get("meaningID")
-                    translations.append({"meaning_id": identity,
-                                         "languages": meaning.get("targetLanguages", {})})
-                    for example in meaning.get("examples", []):
-                        examples.append({"meaning_id": identity,
-                                         "text": _text(example.get("parts", []))})
-        inflections = [{"microstructure_index": i, "data": micro["inflection"]}
-                       for i, micro in enumerate(structures) if micro.get("inflection")]
-        # Explicit API variant fields are kept separate from cross references.
-        variants = _observations(entry, {"acceptedVariants", "variants", "alternativeForms"})
-        variants.extend(_labeled_variants(entry, source))
-        return {
-            "id": lod_id, "lemma": entry["lemma"],
-            "pos": entry.get("partOfSpeechLabel", entry.get("partOfSpeech")),
-            "meanings": meanings, "translations": translations, "examples": examples,
-            "register": _observations(entry, {"attributes", "style", "styles", "register"}),
-            "accepted_variants": variants,
-            "related_entries": _observations(entry, {"internalLink", "seeAlso"}),
-            "synonyms": entry.get("allSynonyms", []),
-            "n_rule_forms": [entry["nRuleForm"]] if entry.get("nRuleForm") else [],
-            "grammar": grammar, "inflections": inflections,
-            "tables": entry.get("tables", {}), "infoboxes": entry.get("infoboxes", []),
-            "links": {"entry": f"https://lod.lu/artikel/{quote(lod_id, safe='')}",
-                      "api": source["url"]},
-            "source": source, "search_match": match or {},
-        }
+    def _source(self):
+        return {'name': 'Lëtzebuerger Online Dictionnaire (LOD), bundled open data', 'url': 'https://lod.lu/',
+                **sources('lod', self.folder)}
 
-    def lookup(self, query, limit=5, language="lb"):
-        """Search Luxembourgish or DE/FR/EN/PT translations, then fetch senses.
+    def _by_id(self, ids):
+        wanted = set(ids)
+        if not wanted:
+            return {}
+        needles = [f'"id":{json.dumps(i, ensure_ascii=False)}'.casefold() for i in wanted]
+        return {e['id']: e for e in records('lod', needles, self.folder) if e['id'] in wanted}
 
-        `not_found` only describes this dictionary search. It does not prove
-        a word is incorrect. Any failed or malformed request is `unavailable`.
+    def _tables(self, ids):
+        wanted = set(ids)
+        if not wanted:
+            return {}
+        needles = [f'"id":{json.dumps(i, ensure_ascii=False)}'.casefold() for i in wanted]
+        found = {}
+        for record in records('lod-tables', needles, self.folder):
+            if record['id'] in wanted:
+                found.setdefault(record['id'], []).append(record)
+        return found
+
+    def _search(self, query, language):
+        """Matches as (sort key, label, matching sense ids, entry), best first."""
+        folded = query.casefold()
+        needle = [_needle(query)]
+        ranked = {}
+        for entry in records('lod', needle, self.folder):
+            if language == 'lb':
+                rank = _rank_lb(entry, query, folded)
+                if rank:
+                    ranked[entry['id']] = ((rank[0],), rank[1], (), entry)
+            else:
+                rank = _rank_translation(entry, language, folded)
+                if rank:
+                    ranked[entry['id']] = (*rank, entry)
+        if language == 'lb':
+            form_ids = {r['id'] for r in records('lod-tables', needle, self.folder)
+                        if any(f.casefold() == folded for f in _table_forms(r))}
+            missing = {i for i in form_ids if i not in ranked or ranked[i][0][0] > 2}
+            for lod_id, entry in self._by_id(missing).items():
+                ranked[lod_id] = ((2,), 'inflected form', (), entry)
+        return sorted(ranked.values(), key=lambda m: (m[0], len(m[3]['lemma']), m[3]['lemma'].casefold(), m[3]['id']))
+
+    def lookup(self, query, limit=5, language='lb', exact_first=False):
+        """Search Luxembourgish or DE/FR/EN/PT/NL translations in the bundled LOD.
+
+        With `exact_first`, a Luxembourgish word that is itself a lemma, a form or
+        an expression returns those entries only, not the longer words around it.
         """
-        return self._lookup(query, limit, language)
+        return self._lookup(query, limit, language, exact_first=exact_first)
 
-    def _lookup(self, query, limit, language, *, exact_lemma=False):
+    def _lookup(self, query, limit, language, *, forms_only=False, exact_first=False):
         if not isinstance(query, str) or not query.strip():
-            raise ValueError("Enter a word or expression to look up")
+            raise ValueError('Enter a word or expression to look up')
         if language not in LANGUAGES:
-            raise ValueError("LOD search language must be lb, de, fr, en or pt")
+            raise ValueError('LOD search language must be lb, de, fr, en, pt or nl')
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 20:
-            raise ValueError("LOD result limit must be between 1 and 20")
-        query = query.strip()
-        url = f"{API}/search?{urlencode({'lang': language, 'query': query})}"
-        result = {"status": "unavailable", "query": query, "language": language,
-                  "entries": [], "source": _source(url)}
+            raise ValueError('LOD result limit must be between 1 and 20')
+        query = _clean(query)
+        result = {'status': 'unavailable', 'query': query, 'language': language, 'entries': []}
         try:
-            data = self.http.get_json(url)
-            if not isinstance(data, dict) or not isinstance(data.get("results"), list):
-                raise LODResponseError("LOD search response has no results list")
-            matches = data["results"]
-            result["description"] = data.get("description", "")
-            result["total_matches"] = len(matches)
-            if exact_lemma:
-                exact = [match for match in matches if isinstance(match, dict)
-                         and isinstance(match.get("word_lb"), str)
-                         and match["word_lb"].casefold() == query.casefold()]
-                if exact:
-                    matches = exact
-                    # Keep every distinct exact homograph, even when broad
-                    # search results place one beyond the normal result limit.
-                    limit = max(limit, len(exact))
-                    result["match_selection"] = "exact_lemma"
-                else:
-                    result["match_selection"] = "related_search_results"
-            seen = set()
-            for match in matches:
-                if not isinstance(match, dict) or not isinstance(match.get("article_id", match.get("id")), str):
-                    raise LODResponseError("LOD search result lacks an entry identity")
-                # Article identity, not displayed spelling: homographs and real
-                # variant entries must never be collapsed just by their lemma.
-                lod_id = match.get("article_id") or match["id"]
-                if lod_id in seen:
-                    continue
-                seen.add(lod_id)
-                result["entries"].append(self._normalize(self._entry(lod_id), match))
-                if len(result["entries"]) >= limit:
-                    break
-            result["status"] = "ok" if result["entries"] else "not_found"
-            if not result["entries"]:
-                result["note"] = "No LOD match; this is not proof of a spelling error."
-        except Exception as exc:
-            result["status"] = "unavailable"
-            result["error"] = {"type": type(exc).__name__, "message": str(exc)}
-            result["partial"] = bool(result["entries"])
+            result['source'] = self._source()
+            matches = self._search(query, language)
+            exact = [m for m in matches if m[0][0] <= 1]
+            if forms_only:
+                # The word itself and the entries it is a form of: «hu» is a lemma and a form of «hunn».
+                close = [m for m in matches if m[0][0] <= 2]
+                result['match_selection'] = 'exact_lemma' if exact else 'inflected_form' if close else 'related_search_results'
+                matches = close or matches
+            result['total_matches'] = len(matches)
+            if exact_first and language == 'lb' and any(m[0][0] <= 3 for m in matches):
+                matches = [m for m in matches if m[0][0] <= 3]
+            # Every exact Luxembourgish homograph is kept, even beyond the requested limit.
+            keep = max(limit, len(exact)) if language == 'lb' else limit
+            result['entries'] = [_present(entry, label, matched) for _, label, matched, entry in matches[:keep]]
+            result['status'] = 'ok' if result['entries'] else 'not_found'
+            if not result['entries']:
+                result['note'] = 'No LOD match; this is not proof of a spelling error.'
+        except DataError as error:
+            result.update(status='unavailable', entries=[], error=str(error))
+        return result
+
+    def examples(self, phrase, limit=10):
+        """LOD's example sentences that contain a word or phrase, whatever entry they belong to.
+
+        The phrase is matched as written (case ignored, whole words). Each
+        sentence comes with the entry and sense it illustrates.
+        """
+        if not isinstance(phrase, str) or not phrase.strip():
+            raise ValueError('Enter a word or phrase to find in the example sentences')
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 50:
+            raise ValueError('The number of examples must be between 1 and 50')
+        query = _clean(phrase)
+        result = {'status': 'unavailable', 'query': query, 'examples': []}
+        pattern = re.compile(r'(?<!\w)' + re.escape(query.casefold()) + r'(?!\w)')
+        try:
+            result['source'] = self._source()
+            found = []
+            for entry in records('lod', [_needle(query)], self.folder):
+                for _, _, meaning in _meanings(entry):
+                    for order, example in enumerate(e for e in meaning.get('examples', []) if pattern.search(e['text'].casefold())):
+                        item = {'text': example['text'], 'entry': entry['lemma']}
+                        for key in ('register', 'gloss'):
+                            if example.get(key):
+                                item[key] = example[key]
+                        if meaning.get('register'):
+                            item['sense_register'] = meaning['register']
+                        if meaning.get('expression'):       # the sentence illustrates a fixed expression
+                            item['expression'] = meaning['expression']
+                            sense = {language: [part[1] for part in parts if part[0] == 't'][:2]
+                                     for language, parts in meaning.get('translations', {}).items() if language in ('de', 'fr', 'en')}
+                            item['means'] = {language: terms for language, terms in sense.items() if terms}
+                        found.append(((order, len(example['text']), entry['lemma'].casefold(), example['text']), item))
+        except DataError as error:
+            result['error'] = str(error)
+            return result
+        # One sentence per sense first, short before long, so that the first rows show different uses.
+        found.sort(key=lambda pair: pair[0])
+        seen, rows = set(), []
+        for _, item in found:
+            if item['text'] not in seen:
+                seen.add(item['text'])
+                rows.append(item)
+        result.update(status='ok' if rows else 'not_found', total_matches=len(rows), examples=rows[:limit])
+        if not rows:
+            result['note'] = 'No LOD example sentence has this wording; that is not proof that it is wrong. Try another form of the word.'
         return result
 
     def forms(self, word_or_id):
-        """Return actual entry tables and noun inflections, without generating forms.
+        """Return LOD's own tables and noun plurals; no forms are generated.
 
-        An uppercase LOD ID ending in a number fetches that entry directly.
-        A word prefers exact lemmas from search, keeping every exact homograph.
-        Related search matches are returned only when no exact lemma is found.
-        Table person codes p1..p6 follow LOD: ech, du, hien/si/hatt, mir, dir, si.
+        An uppercase LOD ID ending in a number selects that entry directly.
+        A word prefers exact lemmas, keeping every homograph, then entries
+        of which it is an inflected form. Persons p1..p6 follow LOD.
         """
         if not isinstance(word_or_id, str) or not word_or_id.strip():
-            raise ValueError("Enter a word or LOD entry ID")
-        value = word_or_id.strip()
-        if re.fullmatch(r"[A-Z][A-Z0-9_\-]*[0-9]", value):
-            result = {"status": "unavailable", "query": value, "entries": [],
-                      "source": _source(f"{API}/entry/{quote(value, safe='')}")}
+            raise ValueError('Enter a word or LOD entry ID')
+        value = _clean(word_or_id)
+        if re.fullmatch(r'[A-Z][A-Z0-9_\-]*[0-9]', value):
+            result = {'status': 'unavailable', 'query': value, 'entries': []}
             try:
-                result["entries"] = [self._normalize(self._entry(value))]
-                result["status"] = "ok"
-            except Exception as exc:
-                result["error"] = {"type": type(exc).__name__, "message": str(exc)}
+                result['source'] = self._source()
+                found = self._by_id([value])
+                result['entries'] = [_present(found[value], 'entry id')] if value in found else []
+                result['status'] = 'ok' if result['entries'] else 'not_found'
+            except DataError as error:
+                result['error'] = str(error)
+            if result['status'] == 'not_found':         # «COVID-19» looks like an ID but is a word
+                result = self._lookup(value, 5, 'lb', forms_only=True)
         else:
-            result = self._lookup(value, 5, "lb", exact_lemma=True)
-        for entry in result["entries"]:
-            entry["conjugation"] = entry["tables"].get("verbConjugation")
-            entry["declension"] = entry["tables"].get("adjDeclension")
-            entry["has_forms"] = bool(entry["tables"] or entry["inflections"])
-        result["person_labels"] = {"p1": "ech", "p2": "du", "p3": "hien/si/hatt",
-                                   "p4": "mir", "p5": "dir", "p6": "si"}
+            result = self._lookup(value, 5, 'lb', forms_only=True)
+        try:
+            tables = self._tables(entry['id'] for entry in result['entries'])
+        except DataError as error:
+            result.update(status='unavailable', error=str(error), entries=[])
+            tables = {}
+        for entry in result['entries']:
+            own = tables.get(entry['id'], [])
+            entry['conjugation'] = [{k: v for k, v in t.items() if k not in ('id', 'kind')} for t in own if t['kind'] == 'verb']
+            entry['declension'] = [{k: v for k, v in t.items() if k not in ('id', 'kind')} for t in own if t['kind'] == 'adjective']
+            plural = [item for facts in entry['grammar'] for item in facts.get('plural', [])]
+            by_form = {}
+            for sense in entry['meanings']:                 # LOD gives some plurals per sense
+                for item in sense.get('plural', []):
+                    key = json.dumps(item, sort_keys=True, ensure_ascii=False)
+                    if key not in by_form:
+                        by_form[key] = {**item, 'senses': []}
+                        plural.append(by_form[key])
+                    by_form[key]['senses'].append(sense.get('number') or sense['id'])
+            entry['plural'] = plural
+            if any(sense.get('declension') for sense in entry['meanings']):
+                entry['sense_notes'] = [{'sense': sense.get('number') or sense['id'], 'note': sense['declension']}
+                                        for sense in entry['meanings'] if sense.get('declension')]
+            entry['has_forms'] = bool(own or entry['plural'] or entry.get('n_rule_form')
+                                      or any(facts.get('past_participle') for facts in entry['grammar']))
+        result['person_labels'] = PERSONS
         return result

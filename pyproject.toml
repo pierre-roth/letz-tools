@@ -4,9 +4,9 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "letz-tools"
-version = "0.1.8"
-description = "Official Luxembourgish language references for ChatGPT, Claude and other agents"
-requires-python = ">=3.10"
+version = "0.2.0"
+description = "Official Luxembourgish language references, bundled for ChatGPT, Claude, Gemini and other agents"
+requires-python = ">=3.9"
 dependencies = []
 
 [project.optional-dependencies]

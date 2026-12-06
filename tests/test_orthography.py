@@ -1,122 +1,74 @@
-"""Offline fixtures below are invented, not quotations from the official book."""
+"""Guide search on invented sections: the fixtures are not quotations from the official book."""
 import json
-import os
-from pathlib import Path
-import time
 
-import pytest
+from letztools.orthography import OrthographyGuide
 
-from letztools.common import SourceError
-from letztools.orthography import (
-    OrthographyGuide, _extract_pdf, CACHE_SCHEMA, PDF_SHA256, PDF_URL,
-)
+PDF = 'https://zls.gouvernement.lu/dam-assets/pdfen/web-letzortho-oplo6-v01.pdf'
 
 
 def sample(section='6.1.1', text='Invented example: Alpha; exception: Beta.', heading='Synthetic heading'):
-    return {'section': section, 'heading': heading, 'text': text,
-            'pdf_page': 49, 'printed_page': 47, 'pdf_page_end': 50,
-            'printed_page_end': 48, 'source_url': PDF_URL + '#page=49',
-            'cross_references': ['2.3.3']}
+    return {'section': section, 'heading': heading, 'text': text, 'pdf_page': 49, 'printed_page': 47,
+            'pdf_page_end': 50, 'printed_page_end': 48, 'source_url': PDF + '#page=49', 'cross_references': ['2.3.3']}
 
 
-def guide(tmp_path):
-    result = OrthographyGuide(cache_dir=tmp_path)
-    result._sections = [sample('6', '', 'Synthetic chapter'),
-                        sample('6.1', '', 'Synthetic parent'), sample(),
-                        sample('6.2.1', 'Invented text: Gamma is optional.', 'Synthetic optional form')]
-    return result
+def guide(tmp_path, sections=None):
+    sections = sections or [sample('6', '', 'Synthetic chapter'), sample('6.1', '', 'Synthetic parent'), sample(),
+                            sample('6.2.1', 'Invented text: Gamma is optional.', 'Synthetic optional form'),
+                            sample('8.1', 'Invented wrapped ex-\nample about Bindestréch.', 'Synthetic hyphen')]
+    path = tmp_path / 'orthography.json'
+    path.write_text(json.dumps({'source': {'title': 'Synthetic guide', 'pdf_url': PDF}, 'sections': sections}, ensure_ascii=False), encoding='utf-8')
+    return OrthographyGuide(path)
 
 
 def test_parent_preserves_children_examples_exceptions_and_crossrefs(tmp_path):
     result = guide(tmp_path).rule('6.1')
-    assert result['status'] == 'ok'
-    assert result['subsections'] == ['6.1.1']
-    assert 'exception: Beta.' in result['text']
-    assert 'Gamma' not in result['text']
-    assert result['cross_references'] == ['2.3.3']
-    assert result['printed_page_end'] == 48
-    assert result['source_url'].endswith('#page=49')
+    assert result['status'] == 'ok' and result['subsections'] == ['6.1.1']
+    assert 'exception: Beta.' in result['text'] and 'Gamma' not in result['text']
+    assert result['cross_references'] == ['2.3.3'] and result['printed_page_end'] == 48
+    assert result['source_url'].endswith('#page=49') and result['source']['title'] == 'Synthetic guide'
 
 
-def test_search_returns_excerpts_and_source_not_whole_index(tmp_path):
-    result = guide(tmp_path).search('exception', limit=4)
-    assert result['status'] == 'ok'
-    assert result['hits'][0]['section'] == '6.1.1'
-    assert 'exception: Beta.' in result['hits'][0]['excerpt']
-    assert 'text' not in result['hits'][0]
-    assert result['source']['sha256'] == PDF_SHA256
+def test_rule_accepts_common_ways_of_writing_a_section(tmp_path):
+    for written in ['6.1.1', ' 6.1.1 ', '§6.1.1', '6.1.1.']:
+        assert guide(tmp_path).rule(written)['section'] == '6.1.1'
+    assert guide(tmp_path).rule('6.9')['status'] == 'not_found'
+    for invalid in ['', 'n-Reegel', '11.1', '6..1']:
+        assert guide(tmp_path).rule(invalid)['status'] == 'invalid_request'
 
 
-def test_accents_and_case_are_searchable(tmp_path):
-    subject = guide(tmp_path)
-    subject._sections = [sample(text='Invented Lëtzebuergesch example.')]
-    assert subject.search('LETZEBUERGESCH')['status'] == 'ok'
-    assert subject.search('unrelated')['status'] == 'no_matches'
+def test_search_ranks_headings_and_returns_excerpts_not_whole_sections(tmp_path):
+    result = guide(tmp_path).search('optional Gamma')
+    assert result['status'] == 'ok' and result['hits'][0]['section'] == '6.2.1'
+    assert 'text' not in result['hits'][0] and 'Gamma' in result['hits'][0]['excerpt']
+    assert result['warnings']                                    # extraction caveat is always stated
+    assert guide(tmp_path).search('ex-ample Bindestréch')['hits'][0]['section'] == '8.1'
+    assert guide(tmp_path).search('example')['hits'][0]['section'] in {'6.1.1', '8.1'}    # joined across the line break
+    assert guide(tmp_path).search('Zeppelin')['status'] == 'no_matches'
+    assert guide(tmp_path).search(' ')['status'] == 'invalid_request'
+    assert guide(tmp_path).search('Gamma', limit='many')['status'] == 'invalid_request'
+    assert len(guide(tmp_path).search('Invented', limit=99)['hits']) <= 5
 
 
-def test_invalid_or_absent_sections_are_distinct(tmp_path):
-    subject = guide(tmp_path)
-    assert subject.rule('8e')['status'] == 'invalid_request'
-    assert subject.rule('6.9')['status'] == 'not_found'
-    assert subject.rule('§ 6.1.1.')['status'] == 'ok'
-    assert subject.search('')['status'] == 'invalid_request'
+def test_missing_or_damaged_guide_is_unavailable_not_a_rule(tmp_path):
+    missing = OrthographyGuide(tmp_path / 'absent.json')
+    assert missing.rule('6.1.1')['status'] == 'unavailable' and missing.search('n-Reegel')['status'] == 'unavailable'
+    (tmp_path / 'orthography.json').write_text('{"sections": [{"heading": "no number"}]}', encoding='utf-8')
+    damaged = OrthographyGuide(tmp_path / 'orthography.json').rule('6.1.1')
+    assert damaged['status'] == 'unavailable' and 'Reinstall' in damaged['warnings'][0] and 'text' not in damaged
 
 
-def test_network_failure_cannot_be_a_clean_lookup(tmp_path):
-    class Unreachable:
-        def get_bytes(self, url):
-            raise SourceError('Offline', source=url)
-    result = OrthographyGuide(http=Unreachable(), cache_dir=tmp_path).search('example')
-    assert result['status'] == 'unavailable'
-    assert result['hits'] == []
-    assert result['source_url'] == PDF_URL
+def test_section_numbers_and_parts_of_compounds_are_found(tmp_path):
+    book = guide(tmp_path, [sample('6', '', 'Synthetic chapter'), sample('6.1', 'Invented parent text.', 'Synthetic parent'),
+                            sample('8', 'Invented text.', 'Grouss- a Klengschreiwung'), sample('8.1', 'Invented Groussbuschtaf.', 'Synthetic capitals')])
+    assert book.search('6.1')['hits'][0]['section'] == '6.1' and book.search('§ 6.1')['hits'][0]['section'] == '6.1'
+    assert book.search('Groussschreiwung')['hits'][0]['section'] == '8'       # heading says «Grouss- a Klengschreiwung»
 
 
-def test_changed_pdf_rejected_before_any_parser_guess():
-    with pytest.raises(SourceError, match='has changed'):
-        _extract_pdf(b'%PDF different edition')
-
-
-def test_public_cache_reused_and_stale_warning_explicit(tmp_path):
-    class Unreachable:
-        calls = 0
-        def get_bytes(self, url):
-            self.calls += 1
-            raise SourceError('Offline', source=url)
-    sections = [sample(str(i)) for i in range(183)]
-    sections[0] = sample()
-    payload = {'schema': CACHE_SCHEMA, 'sha256': PDF_SHA256,
-               'retrieved_at': time.time(), 'sections': sections}
-    path = tmp_path / 'index.json'
-    path.write_text(json.dumps(payload))
-    http = Unreachable()
-    assert OrthographyGuide(http=http, cache_dir=tmp_path).rule('6.1.1')['status'] == 'ok'
-    assert http.calls == 0
-    payload['retrieved_at'] = 0
-    path.write_text(json.dumps(payload))
-    result = OrthographyGuide(http=http, cache_dir=tmp_path).rule('6.1.1')
-    assert result['status'] == 'ok'
-    assert 'could not be refreshed' in result['warnings'][0]
-    assert http.calls == 1
-
-
-@pytest.mark.skipif(not os.environ.get('LETZTOOLS_ORTHOGRAPHY_PDF'), reason='Optional publisher-PDF integration check')
-def test_actual_publisher_pdf(tmp_path):
-    sections = _extract_pdf(Path(os.environ['LETZTOOLS_ORTHOGRAPHY_PDF']).read_bytes())
-    assert len(sections) == 183
-    subject = OrthographyGuide(cache_dir=tmp_path)
-    subject._sections = sections
-    primary = subject.rule('6.1.1')
-    optional = subject.rule('6.2.1')
-    assert (primary['pdf_page'], primary['printed_page'], primary['pdf_page_end']) == (49, 47, 50)
-    assert (optional['pdf_page'], optional['printed_page']) == (52, 50)
-    assert 'fakultativ' in optional['text']
-    assert 'hunn si' in optional['text']
-    assert subject.rule('8')['heading'] == 'D’Grouss- a Klengschreiwung'
-    assert subject.rule('9.5')['heading'].endswith('a Pronomen')
-    assert subject.rule('10.5.2')['status'] == 'ok'
-    assert subject.rule('7.2.4.4')['cross_references'] == ['2.2.5']
-    for query in ['n-Reegel', 'Fakultativen n', 'Apostroph', 'Komma']:
-        result = subject.search(query)
-        assert result['status'] == 'ok'
-        assert 3 <= len(result['hits']) <= 5
+def test_contents_lists_headings_with_pages(tmp_path):
+    whole = guide(tmp_path).contents()
+    assert whole['status'] == 'ok' and whole['sections'][:2] == ['6 Synthetic chapter (p. 47)', '6.1 Synthetic parent (p. 47)']
+    part = guide(tmp_path).contents('6.1')
+    assert [line.split()[0] for line in part['sections']] == ['6.1', '6.1.1']
+    assert guide(tmp_path).contents('9')['status'] == 'not_found'
+    assert guide(tmp_path).contents('abc')['status'] == 'invalid_request'
+    assert OrthographyGuide(tmp_path / 'absent.json').contents()['status'] == 'unavailable'

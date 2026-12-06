@@ -3,7 +3,7 @@
   "author": {
     "name": "Pierre Roth"
   },
-  "description": "Luxembourgish writing help with spellchecker.lu, LOD and the official orthography guide, without a hosted backend.",
+  "description": "Luxembourgish spelling, n-rule, LOD dictionary and the official orthography guide, bundled to work offline.",
   "extensions": {
     "com.openai": {
       "interface": {
@@ -16,7 +16,7 @@
         ],
         "developerName": "Pierre Roth",
         "displayName": "LëtzTools",
-        "longDescription": "Write, translate and improve Luxembourgish emails and documents. LëtzTools reviews spelling in context, checks word usage and explains orthography with citations. With your permission, live spelling and dictionary checks send eligible words or queries to LOD. LëtzTools is an independent project.",
+        "longDescription": "Write, translate and improve Luxembourgish emails and documents. LëtzTools checks spelling and the n-rule against the official spellchecker.lu word list, looks up meanings, usage and word forms in the LOD dictionary, and explains rules with citations from the official orthography guide. The references are bundled: your text is not sent to any language service, and there is no account, key or server. LëtzTools is an independent project.",
         "websiteURL": "https://github.com/pierre-roth/letz-tools",
         "supportURL": "https://github.com/pierre-roth/letz-tools/issues",
         "privacyPolicyURL": "https://github.com/pierre-roth/letz-tools/blob/main/docs/PRIVACY.md",
@@ -32,5 +32,5 @@
     }
   },
   "name": "letz-tools",
-  "version": "0.1.8"
+  "version": "0.2.0"
 }

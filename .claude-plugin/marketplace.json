@@ -9,8 +9,8 @@
       "name": "letz-tools",
       "displayName": "LëtzTools",
       "source": "./",
-      "description": "Better Luxembourgish writing with spellchecker.lu, LOD and the official orthography guide.",
-      "version": "0.1.8",
+      "description": "Better Luxembourgish writing with the spellchecker.lu word list, LOD and the official orthography guide. Works offline.",
+      "version": "0.2.0",
       "category": "productivity",
       "tags": [
         "luxembourgish",

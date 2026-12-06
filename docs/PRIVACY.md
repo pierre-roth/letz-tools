@@ -1,20 +1,18 @@
 # LëtzTools privacy policy
 
-LëtzTools is an independent Luxembourgish writing tool maintained by Pierre Roth. It has no account system, backend, analytics or advertising. The maintainer does not receive your draft, tool queries or conversation when you use the skill.
+LëtzTools is an independent Luxembourgish writing tool maintained by Pierre Roth. It has no account system, backend, analytics or advertising. The maintainer does not receive your draft, your lookups or your conversation when you use the skill.
 
 ## What the skill sends
 
-- **Live spelling:** With your permission, the helper sends the eligible words from the Luxembourgish text you want checked to `lod.lu`, operated by the Zenter fir d’Lëtzebuerger Sprooch (ZLS). It sends distinct word tokens in batches. If a word is flagged, it requests suggestions using that word. The helper reconstructs the findings in context in the assistant’s execution environment.
-- **Live dictionary:** With your permission, the helper sends words, short search terms or dictionary entry IDs to `lod.lu` to retrieve meanings, usage examples or word forms.
-- **Orthography:** The helper downloads the public guide from `zls.gouvernement.lu` and searches it in the execution environment. It does not send your draft or rule search terms to the publisher. Network requests expose ordinary connection details, such as the calling environment’s IP address, to the recipient.
+Nothing. Since version 0.2 the word list, the dictionary and the orthography guide are bundled with the skill. Spelling checks, dictionary lookups and rule searches read those bundled files inside the assistant's own code environment. The helpers open no network connection: no words, search terms or documents go to spellchecker.lu, LOD, the guide's publisher or the maintainer.
 
-Do not use the skill on content containing payment-card data, protected health information, government IDs, login credentials or other sensitive personal data. Remove confidential or identifying details before asking for a live check. You can decline live lookups or ask the assistant to review your writing without sending it to LOD.
+Results can contain links to lod.lu, spellchecker.lu and the official guide. A link is only followed if you or your assistant open it; that visit is then subject to the site's own policy.
 
 ## Retention and controls
 
-- **LëtzTools:** The helpers do not keep a history of draft text or lookups. If a temporary draft file is needed, the skill directs the assistant to remove it after the check. The only cache the helpers maintain contains public orthography material. It is refreshed after seven days when the guide is used and can be removed by deleting the execution environment’s `letztools-orthography-v2` temporary directory.
-- **Language services:** The [spellchecker.lu privacy notice](https://spellchecker.lu/info/#dateschutz) says full texts are not stored, checked words are kept anonymously for statistics, and IP addresses kept for security are deleted after three months. It does not give a retention period for those word statistics. LëtzTools does not control the separate retention practices of LOD dictionary endpoints or the [government website](https://zls.gouvernement.lu/lb/support/aspects-legaux.html) that supplies the guide.
-- **Assistant platform:** Your host may store your conversation, files and tool activity according to its own settings and policies. For retention and deletion controls, see the [OpenAI privacy policy](https://openai.com/policies/privacy-policy/) or [Anthropic privacy policy](https://www.anthropic.com/legal/privacy), as applicable.
-- **Support:** [GitHub Issues](https://github.com/pierre-roth/letz-tools/issues) are public. The maintainer uses what you post there to investigate the issue and respond. Posts are retained on GitHub as part of the issue record and are subject to [GitHub’s privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement). You can edit your posts to remove details; use a synthetic example and never post personal data or private documents.
+- **LëtzTools:** The helpers keep no history, cache or log.
+- **Assistant platform:** Your text is still processed by the assistant you use. The host may store your conversation, files and tool activity according to its own settings and policies; see the [OpenAI](https://openai.com/policies/privacy-policy/), [Anthropic](https://www.anthropic.com/legal/privacy) or [Google](https://policies.google.com/privacy) privacy policy, as applicable. Follow your organisation's rules for confidential or personal data there.
+- **Installation:** Installing or updating downloads the package from GitHub, or from wherever you obtained the file, under that service's terms.
+- **Support:** [GitHub Issues](https://github.com/pierre-roth/letz-tools/issues) are public. The maintainer uses what you post there to investigate and respond. Posts are retained on GitHub under [GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement). Use a synthetic example and never post personal data or private documents.
 
 You can stop using the skill or uninstall it at any time. For questions about these practices, use [LëtzTools support](https://github.com/pierre-roth/letz-tools/issues) without including personal information in the public issue.

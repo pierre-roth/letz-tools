@@ -1,0 +1,87 @@
+{
+ "built_on": "2026-12-06",
+ "sources_fetched_on": "2026-12-06",
+ "sources": {
+  "spellchecker": {
+   "title": "Spellchecker: d'Wuertlëscht hanner spellchecker.lu",
+   "publisher": "Zenter fir d'Lëtzebuerger Sprooch",
+   "licence": "cc-zero",
+   "dataset": "https://data.public.lu/datasets/spellchecker-dwuertlescht-hanner-spellchecker-lu/",
+   "resource": "spellchecker.zip",
+   "resource_url": "https://download.data.public.lu/resources/spellchecker-dwuertlescht-hanner-spellchecker-lu/20261113-154813/spellchecker.zip",
+   "resource_published": "2026-11-13",
+   "sha256": "cb99b6c153c01c9fb1531f0607fac4afbac079ba3d6207ef9f86a84bb5852232",
+   "bundled_files": [
+    "words-1.txt",
+    "words-2.txt",
+    "suggest.json"
+   ],
+   "bundled_bytes": 5685538,
+   "forms": 366875,
+   "n_rule_applicable": 84395,
+   "n_rule_reversible": 79418,
+   "rejected_by_service": 0,
+   "previous_word_exceptions": 7,
+   "capitalised_without_n_rule": 487,
+   "capitalised_own_answer": 5,
+   "without_metadata": 0,
+   "n_rule_metadata": "Per-word validity and n-rule metadata as answered by the public LOD API (https://lod.lu/api/doc, POST /api/lb/spellchecker/check-words) for every form of the word list and for the capitalised form of every lower-case one. Details: docs/SPELLCHECKER-SOURCE.md in the project repository."
+  },
+  "lod": {
+   "title": "Lëtzebuerger Online Dictionnaire (LOD) - Linguistesch Daten",
+   "publisher": "Zenter fir d'Lëtzebuerger Sprooch",
+   "licence": "cc-zero",
+   "dataset": "https://data.public.lu/datasets/letzebuerger-online-dictionnaire-lod-linguistesch-daten/",
+   "resource": "260727-new-lod-art.zip",
+   "resource_url": "https://download.data.public.lu/resources/letzebuerger-online-dictionnaire-lod-linguistesch-daten/20260727-095857/260727-new-lod-art.zip",
+   "resource_published": "2026-07-27",
+   "sha256": "61d01144f5477eebbd0440b21f77656aa21119c7d72ba193edaeeebe90be901c",
+   "bundled_files": [
+    "lod-1.json",
+    "lod-2.json",
+    "lod-3.json",
+    "lod-4.json",
+    "lod-5.json",
+    "lod-6.json",
+    "lod-7.json"
+   ],
+   "bundled_bytes": 24480327,
+   "entries": 33941,
+   "meanings": 38735,
+   "examples": 58962
+  },
+  "lod-tables": {
+   "title": "Lëtzebuerger Online Dictionnaire (LOD) - Flexiounstabellen",
+   "publisher": "Zenter fir d'Lëtzebuerger Sprooch",
+   "licence": "cc-zero",
+   "dataset": "https://data.public.lu/datasets/letzebuerger-online-dictionnaire-lod-flexiounstabellen/",
+   "resource": "260727-new-lod-tab.zip",
+   "resource_url": "https://download.data.public.lu/resources/letzebuerger-online-dictionnaire-lod-flexiounstabellen/20260727-101009/260727-new-lod-tab.zip",
+   "resource_published": "2026-07-27",
+   "sha256": "d66fd175b5558c761a3dee934505c9c7cee31ccdf9e7679e212bae902451d1e8",
+   "bundled_files": [
+    "forms-1.json",
+    "forms-2.json",
+    "forms-3.json"
+   ],
+   "bundled_bytes": 10304644,
+   "verb_tables": 6204,
+   "adjective_tables": 3647
+  },
+  "guide": {
+   "title": "D’Lëtzebuerger Orthografie",
+   "publisher": "SCRIPT / ZLS",
+   "authors": "CPLL / ZLS",
+   "version": "6. Oplo; PDF imprint: Lëtzebuerg 2024; publication page: 2026",
+   "landing_url": "https://zls.gouvernement.lu/lb/orthographe.html",
+   "publication_url": "https://zls.gouvernement.lu/lb/actualites/publications/letzebuerger-orthografie.html",
+   "pdf_url": "https://zls.gouvernement.lu/dam-assets/pdfen/web-letzortho-oplo6-v01.pdf",
+   "sha256": "be3f14e8bdffa971b34873b51b7e7184fffe9f0e01c7e81aac4e448e5404a550",
+   "bundled_files": [
+    "orthography.json"
+   ],
+   "bundled_bytes": 187194,
+   "sections": 183
+  }
+ }
+}

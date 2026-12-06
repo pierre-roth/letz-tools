@@ -1,178 +1,185 @@
-"""Synthetic protocol fixtures; these are not live LOD captures."""
-import copy
+"""Dictionary search on a few invented entries in LOD's bundled format; no network."""
 import json
-import sys
-import unittest
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "skills/luxembourgish-writing/scripts"))
-from letztools.lod import API, LODClient
+import pytest
 
-
-class FixtureHTTP:
-    def __init__(self, responses):
-        self.responses = responses
-        self.urls = []
-
-    def get_json(self, url):
-        self.urls.append(url)
-        value = self.responses[url]
-        if isinstance(value, Exception):
-            raise value
-        return copy.deepcopy(value)
+from conftest import json_lines, write_bundle
+from letztools.lod import Dictionary
 
 
-def entry(identity="GOEN1", lemma="goen", **extra):
-    return {"entry": {"lod_id": identity, "lemma": lemma, "partOfSpeechLabel": "VRB",
-                      "microStructures": [], **extra}}
+def entry(lod_id, lemma, pos='SUBST', meanings=(), **facts):
+    structure = {'pos': pos, **{k: v for k, v in facts.items() if k in ('gender', 'plural', 'past_participle', 'auxiliary')},
+                 'units': [{'meanings': list(meanings)}]}
+    return {'id': lod_id, 'lemma': lemma, 'structures': [structure], **{k: v for k, v in facts.items() if k in ('n_rule_form', 'infoboxes')}}
 
 
-def search_url(query="goen", language="lb"):
-    from urllib.parse import urlencode
-    return f"{API}/search?{urlencode({'lang': language, 'query': query})}"
+def meaning(mid, de=None, fr=None, en=None, examples=(), **more):
+    translations = {lang: [['t', term] for term in terms] for lang, terms in (('de', de), ('fr', fr), ('en', en)) if terms}
+    return {'id': mid, 'translations': translations, 'examples': [{'text': e} for e in examples], **more}
 
 
-class LODTests(unittest.TestCase):
-    def test_real_table_shape_and_n_rule_form_are_preserved(self):
-        tables = {"verbConjugation": {"pastParticiple": "gaangen / gaang",
-                                    "indicative": {"present": {"p1": "ginn", "p2": "gees"}}}}
-        http = FixtureHTTP({f"{API}/entry/GOEN1": entry(tables=tables, nRuleForm="goe")})
-        client = LODClient(http)
-        result = client.forms("GOEN1")
-        self.assertEqual(result["status"], "ok")
-        self.assertEqual(result["entries"][0]["conjugation"], tables["verbConjugation"])
-        self.assertEqual(result["entries"][0]["n_rule_forms"], ["goe"])
-        self.assertEqual(result["person_labels"]["p2"], "du")
-        client.forms("GOEN1")
-        self.assertEqual(len(http.urls), 1, "immutable entry cache avoids repeated requests")
-        json.dumps(result, ensure_ascii=False)
-
-    def test_homographs_and_related_variant_identities_stay_distinct(self):
-        matches = [{"id": "BUCH1", "article_id": "BUCH1", "word_lb": "Buch"},
-                   {"id": "BUCH2", "article_id": "BUCH2", "word_lb": "Buch"}]
-        http = FixtureHTTP({search_url("Buch"): {"results": matches},
-                            f"{API}/entry/BUCH1": entry("BUCH1", "Buch", acceptedVariants=[{"lod_id": "VARIANT1", "lemma": "Testvariant"}],
-                              infoboxes={"seeAlso": [{"relation": "synonym", "idRef": "OTHER1"}]}),
-                            f"{API}/entry/BUCH2": entry("BUCH2", "Buch")})
-        result = LODClient(http).lookup("Buch")
-        self.assertEqual(result["status"], "ok")
-        self.assertEqual([e["id"] for e in result["entries"]], ["BUCH1", "BUCH2"])
-        first = result["entries"][0]
-        self.assertEqual(first["accepted_variants"][0]["value"][0]["lod_id"], "VARIANT1")
-        self.assertEqual(first["related_entries"][0]["value"][0]["idRef"], "OTHER1")
-        self.assertNotIn("OTHER1", str(first["accepted_variants"]))
-
-    def test_sense_context_register_translation_clarifier_and_punctuation(self):
-        meaning = {"meaningID": "BUCH1UNI1", "attributes": ["STYLE_FIXTURE"],
-                   "targetLanguages": {"fr": {"parts": [
-                       {"type": "translation", "content": "livre"},
-                       {"type": "semanticClarifier", "content": "publication"}]}},
-                   "examples": [{"parts": [{"type": "text", "parts": [
-                       {"type": "word", "content": "d'"},
-                       {"type": "inflectedHeadword", "content": "Bicher", "joinWithPreviousWord": True},
-                       {"type": "word", "content": "!", "joinWithPreviousWord": True}]}]}]}
-        micro = {"inflection": {"forms": [{"content": "Bicher"}]}, "grammaticalUnits": [
-                 {"grammaticalInformation": ["fixture grammar"], "meanings": [meaning]}]}
-        http = FixtureHTTP({f"{API}/entry/BUCH1": entry("BUCH1", "Buch", microStructures=[micro])})
-        normalized = LODClient(http).forms("BUCH1")["entries"][0]
-        self.assertEqual(normalized["meanings"][0]["targetLanguages"], meaning["targetLanguages"])
-        self.assertEqual(normalized["meanings"][0]["context"]["grammar"]["grammaticalInformation"], ["fixture grammar"])
-        self.assertEqual(normalized["examples"][0]["text"], "d'Bicher!")
-        self.assertEqual(normalized["inflections"][0]["data"], micro["inflection"])
-        self.assertIn("meanings[0].attributes", normalized["register"][0]["path"])
-
-    def test_adjective_declension_uses_entry_table_and_never_generates_forms(self):
-        table = {"basicForms": {"positive": "fixture"}, "declension": {"positive": {"nominative": "fixture form"}}}
-        http = FixtureHTTP({f"{API}/entry/ADJ1": entry("ADJ1", "fixture", tables={"adjDeclension": table})})
-        result = LODClient(http).forms("ADJ1")
-        self.assertEqual(result["entries"][0]["declension"], table)
-        self.assertIsNone(result["entries"][0]["conjugation"])
-
-    def test_foreign_search_uses_official_lang_parameter(self):
-        http = FixtureHTTP({search_url("livre", "fr"): {"results": []}})
-        result = LODClient(http).lookup("livre", language="fr")
-        self.assertEqual(result["status"], "not_found")
-        self.assertIn("not proof", result["note"])
-        self.assertEqual(http.urls, [search_url("livre", "fr")])
-
-    def test_transport_or_schema_error_is_not_not_found(self):
-        for response in [OSError("offline"), {"error": "unavailable"}, {"results": None}, {"results": [{}]}]:
-            with self.subTest(response=response):
-                result = LODClient(FixtureHTTP({search_url(): response})).lookup("goen")
-                self.assertEqual(result["status"], "unavailable")
-                self.assertIn("error", result)
-
-    def test_partial_entry_failure_is_explicit(self):
-        http = FixtureHTTP({search_url(): {"results": [{"id": "GOEN1"}, {"id": "OTHER1"}]},
-                            f"{API}/entry/GOEN1": entry(),
-                            f"{API}/entry/OTHER1": OSError("offline")})
-        result = LODClient(http).lookup("goen")
-        self.assertEqual(result["status"], "unavailable")
-        self.assertTrue(result["partial"])
-        self.assertEqual(result["entries"][0]["id"], "GOEN1")
-
-    def test_word_forms_follow_search_and_respect_limit(self):
-        http = FixtureHTTP({search_url(): {"results": [{"id": "GOEN1"}, {"id": "OTHER1"}]},
-                            f"{API}/entry/GOEN1": entry()})
-        result = LODClient(http).lookup("goen", limit=1)
-        self.assertEqual(result["status"], "ok")
-        self.assertEqual(result["total_matches"], 2)
-        self.assertEqual(len(result["entries"]), 1)
-        self.assertEqual(len(http.urls), 2)
-
-    def test_explicit_seealso_variants_retain_targets_and_example_scope(self):
-        def box(intro, identity, example=False):
-            return {"intro": intro, "concernsExample": example, "content": [
-                {"tag": "infoboxList", "items": [{"tag": "infoboxListItem", "items": [
-                    {"tag": "internalLink", "content": "fixture variant", "idRef": identity}]}]}]}
-        for label in ["variant", "variants"]:
-            with self.subTest(label=label):
-                variant = box(label, "SITZUNG1", True)
-                unrelated = box("synonym", "OTHER1")
-                http = FixtureHTTP({f"{API}/entry/SETZUNG1": entry("SETZUNG1", "Sëtzung",
-                                   infoboxes={"seeAlso": [variant, unrelated]})})
-                normalized = LODClient(http).forms("SETZUNG1")["entries"][0]
-                variants = normalized["accepted_variants"]
-                self.assertEqual(len(variants), 1)
-                self.assertEqual(variants[0]["targets"][0]["id"], "SITZUNG1")
-                self.assertEqual(variants[0]["targets"][0]["lemma"], "fixture variant")
-                self.assertEqual(variants[0]["value"], variant)
-                self.assertEqual(variants[0]["path"], "infoboxes.seeAlso[0]")
-                self.assertEqual(variants[0]["source_entry_id"], "SETZUNG1")
-                self.assertTrue(variants[0]["concerns_example"])
-                self.assertNotIn("OTHER1", str(variants))
-                self.assertIn("OTHER1", str(normalized["related_entries"]))
-
-    def test_forms_select_exact_lemmas_before_fetching_and_keep_all_homographs(self):
-        matches = [{"id": "BROAD1", "word_lb": "fixture broad"}]
-        matches += [{"id": f"EXACT{i}", "word_lb": "Buch"} for i in range(1, 7)]
-        responses = {search_url("Buch"): {"results": matches}}
-        responses.update({f"{API}/entry/EXACT{i}": entry(f"EXACT{i}", "Buch") for i in range(1, 7)})
-        http = FixtureHTTP(responses)
-        result = LODClient(http).forms("Buch")
-        self.assertEqual(result["status"], "ok")
-        self.assertEqual(result["match_selection"], "exact_lemma")
-        self.assertEqual(len(result["entries"]), 6)
-        self.assertEqual([e["id"] for e in result["entries"]], [f"EXACT{i}" for i in range(1, 7)])
-        self.assertNotIn(f"{API}/entry/BROAD1", http.urls)
-
-    def test_forms_falls_back_to_related_search_matches_if_no_exact_lemma(self):
-        http = FixtureHTTP({search_url("goe"): {"results": [{"id": "GOEN1", "word_lb": "goen"}]},
-                            f"{API}/entry/GOEN1": entry()})
-        result = LODClient(http).forms("goe")
-        self.assertEqual(result["status"], "ok")
-        self.assertEqual(result["match_selection"], "related_search_results")
-        self.assertEqual(result["entries"][0]["id"], "GOEN1")
-
-    def test_validation_does_not_contact_server(self):
-        http = FixtureHTTP({})
-        client = LODClient(http)
-        for kwargs in [{"query": ""}, {"query": "x", "language": "all"},
-                       {"query": "x", "limit": 0}, {"query": "x", "limit": True}]:
-            with self.assertRaises(ValueError):
-                client.lookup(**kwargs)
-        self.assertFalse(http.urls)
+ENTRIES = [
+    entry('BUCH1', 'Buch', gender='N', plural=[{'form': 'Bicher'}], meanings=[
+        meaning('BUCH1UNI1', de=['Buch'], fr=['livre'], en=['book'], examples=['e spannend Buch'], number='1'),
+        meaning('BUCH1UNI2', de=['Buch führen über'], fr=['tenir les comptes de'], expression=['Buch féieren iwwer'], number='2')]),
+    entry('BUCH2', 'Buch', gender='F', meanings=[meaning('BUCH2UNI1', de=['Buche'], fr=['hêtre'], en=['beech'])]),
+    entry('BUCHEN1', 'buchen', pos='VRB', n_rule_form='buche', past_participle=['gebucht'], auxiliary=['hunn'],
+          meanings=[meaning('BUCHEN1UNI1', de=['buchen'], fr=['réserver'], en=['to book'])]),
+    entry('BUCHHALTER1', 'Buchhalter', gender='M', meanings=[meaning('BUCHHALTER1UNI1', de=['Buchhalter'], fr=['comptable'], en=['accountant', 'bookkeeper'])]),
+    entry('GOEN1', 'goen', pos='VRB', n_rule_form='goe', past_participle=['gaangen', 'gaang'],
+          meanings=[meaning('GOEN1UNI1', de=['gehen'], fr=['aller'], en=['to go'])]),
+    entry('LIVRET1', 'Livret', gender='M', meanings=[meaning('LIVRET1UNI1', de=['Sparbuch'], fr=["livret d'épargne"], en=['savings book'])]),
+    entry('HUNN1', 'hunn', pos='VRB', n_rule_form='hu', meanings=[meaning('HUNN1UNI1', de=['haben'], en=['to have'])]),
+    entry('HU1', 'hu', pos='INTERJ', meanings=[meaning('HU1UNI1', de=['hü'])]),
+    entry('WUERT1', 'Wuert', gender='N', meanings=[
+        meaning('WUERT1UNI1', de=['Wort'], en=['word'], number='1', plural=[{'form': 'Wierder'}]),
+        meaning('WUERT1UNI2', de=['Wort'], en=['saying'], number='2', plural=[{'form': 'Wuerten'}], declension='nëmmen am Pluriel')]),
+    entry('STROOSS1', 'Strooss', gender='F', meanings=[meaning('STROOSS1UNI1', de=['Straße'], fr=["l'avenue"], en=['street'])]),
+    entry('BUCHSTAF1', 'Buchstaf', gender='M', meanings=[
+        meaning('BUCHSTAF1UNI1', de=['Buchstabe'], en=['letter']),
+        meaning('BUCHSTAF1UNI2', de=['nach dem Buchstaben'], en=['by the book'], expression=['nom Buchstaf'], register='familiär')]),
+]
+TABLES = [
+    {'id': 'GOEN1', 'kind': 'verb', 'model': 'GOEN1', 'table': {
+        'infinitive': 'goen', 'pastParticiple': 'gaangen / gaang',
+        'indicative': {'present': {'p1': 'ginn', 'p2': 'gees', 'p3': 'geet'}, 'presentPerfect': {'p1': 'si gaangen / gaang'}},
+        'imperative': {'present': {'p2': 'géi!'}}}},
+]
 
 
-if __name__ == "__main__":
-    unittest.main()
+@pytest.fixture
+def lod(tmp_path):
+    write_bundle(tmp_path, {'lod': {'lod-1.json': json_lines(ENTRIES[:3]), 'lod-2.json': json_lines(ENTRIES[3:])},
+                            'lod-tables': {'forms-1.json': json_lines(TABLES)}})
+    return Dictionary(tmp_path)
+
+
+def test_bundled_files_are_valid_json_as_a_whole(lod, tmp_path):
+    assert [e['id'] for e in json.loads((tmp_path / 'lod-1.json').read_text(encoding='utf-8'))] == ['BUCH1', 'BUCH2', 'BUCHEN1']
+
+
+def test_exact_lemma_keeps_every_homograph_first(lod):
+    result = lod.lookup('Buch', limit=1)
+    assert result['status'] == 'ok' and result['source']['resource_published'] == '2025-12-31'
+    assert [e['id'] for e in result['entries']] == ['BUCH1', 'BUCH2']           # both, beyond the limit
+    first = result['entries'][0]
+    assert first['pos'] == 'SUBST+N' and first['matched_as'] == 'lemma'
+    assert first['meanings'][0]['translations']['fr'] == {'terms': ['livre']}
+    assert first['meanings'][0]['examples'] == [{'text': 'e spannend Buch'}]
+    assert first['links']['entry'] == 'https://lod.lu/artikel/BUCH1'
+    assert result['total_matches'] == 5                                         # the verb and the compounds follow
+
+
+def test_capitalisation_inflected_forms_and_expressions_are_found(lod):
+    assert [e['matched_as'] for e in lod.lookup('buch')['entries'][:2]] == ['lemma (different capitalisation)'] * 2
+    assert [(e['id'], e['matched_as']) for e in lod.lookup('Bicher')['entries']] == [('BUCH1', 'inflected form')]
+    assert [(e['id'], e['matched_as']) for e in lod.lookup('buche')['entries']] == [('BUCHEN1', 'inflected form')]
+    assert [(e['id'], e['matched_as']) for e in lod.lookup('geet')['entries']] == [('GOEN1', 'inflected form')]
+    assert [(e['id'], e['matched_as']) for e in lod.lookup('géi')['entries']] == [('GOEN1', 'inflected form')]
+    assert lod.lookup('Buch féieren iwwer')['entries'][0]['matched_as'] == 'expression'
+
+
+def test_translation_search_ranks_exact_terms_first(lod):
+    assert [e['id'] for e in lod.lookup('livre', language='fr')['entries']] == ['BUCH1']      # not «livret»
+    # Exact terms first («book», «to book»), then short terms containing it, idioms and marked register last.
+    result = lod.lookup('book', language='en')
+    assert [e['id'] for e in result['entries']] == ['BUCH1', 'BUCHEN1', 'LIVRET1', 'BUCHSTAF1']
+    assert [m.get('matches_search', False) for m in result['entries'][0]['meanings']] == [True, False]
+    assert [m.get('matches_search', False) for m in result['entries'][3]['meanings']] == [False, True]
+    limited = lod.lookup('book', language='en', limit=2)
+    assert [e['id'] for e in limited['entries']] == ['BUCH1', 'BUCHEN1'] and limited['total_matches'] == 4
+    assert lod.lookup('Buch', language='de')['entries'][0]['id'] == 'BUCH1'
+    assert lod.lookup('Buch', language='fr')['status'] == 'not_found'
+
+
+def test_accents_apostrophes_and_sharp_s_are_matched_as_written_in_lod(lod):
+    assert lod.lookup('Bu\u0308cher', language='de')['query'] == 'Bücher'                 # composed for the search
+    assert lod.lookup('l’avenue', language='fr')['entries'][0]['id'] == 'STROOSS1'
+    assert lod.lookup('Strasse', language='de')['entries'][0]['id'] == 'STROOSS1'
+    assert lod.lookup('STRAßE', language='de')['entries'][0]['id'] == 'STROOSS1'
+
+
+def test_not_found_is_a_search_result_not_a_verdict(lod):
+    result = lod.lookup('Xylofon')
+    assert result['status'] == 'not_found' and result['entries'] == [] and 'not proof' in result['note']
+
+
+def test_forms_returns_lod_tables_and_plurals_without_generating(lod):
+    verb = lod.forms('goen')
+    entry, = verb['entries']
+    assert entry['conjugation'][0]['table']['indicative']['present']['p3'] == 'geet'
+    assert entry['n_rule_form'] == 'goe' and entry['has_forms'] and verb['person_labels']['p3'] == 'hien/si/hatt'
+    noun = lod.forms('Buch')
+    assert [e['id'] for e in noun['entries']] == ['BUCH1', 'BUCH2'] and noun['match_selection'] == 'exact_lemma'
+    assert noun['entries'][0]['plural'] == [{'form': 'Bicher'}] and noun['entries'][0]['conjugation'] == []
+    assert noun['entries'][1]['has_forms'] is False
+    assert lod.forms('geet')['match_selection'] == 'inflected_form'
+    assert lod.forms('Buch')['total_matches'] == 2                              # not the verb or the compounds
+    # «hu» is a word of its own and the n-rule form of «hunn»: both are returned.
+    assert [(e['id'], e['matched_as']) for e in lod.forms('hu')['entries']] == [('HU1', 'lemma'), ('HUNN1', 'inflected form')]
+    word, = lod.forms('Wuert')['entries']
+    assert word['plural'] == [{'form': 'Wierder', 'senses': ['1']}, {'form': 'Wuerten', 'senses': ['2']}] and word['has_forms']
+    assert word['sense_notes'] == [{'sense': '2', 'note': 'nëmmen am Pluriel'}]
+    assert lod.lookup('Wierder')['entries'][0]['id'] == 'WUERT1'
+    assert lod.forms('BUCHEN1')['entries'][0]['matched_as'] == 'entry id'
+    assert lod.forms('NOPE9')['status'] == 'not_found'
+    assert lod.forms('BUCH2')['entries'][0]['id'] == 'BUCH2' and lod.forms('GOEN1')['entries'][0]['has_forms']
+
+
+def test_invalid_requests_raise(lod):
+    for call in (lambda: lod.lookup(' '), lambda: lod.lookup('Buch', language='xx'), lambda: lod.lookup('Buch', limit=0),
+                 lambda: lod.lookup('Buch', limit=True), lambda: lod.forms('')):
+        with pytest.raises(ValueError):
+            call()
+
+
+def test_missing_or_unreadable_data_is_unavailable(tmp_path):
+    assert Dictionary(tmp_path).lookup('Buch')['status'] == 'unavailable'
+    assert Dictionary(tmp_path).forms('BUCH1')['status'] == 'unavailable'
+    good = {'lod': {'lod-1.json': json_lines(ENTRIES[:3]), 'lod-2.json': json_lines(ENTRIES[3:])},
+            'lod-tables': {'forms-1.json': json_lines(TABLES)}}
+    write_bundle(tmp_path, good)
+    assert Dictionary(tmp_path).lookup('Buch')['status'] == 'ok'
+    (tmp_path / 'lod-2.json').unlink()                                           # a missing part is not «not found»
+    for result in (Dictionary(tmp_path).lookup('Buch'), Dictionary(tmp_path).lookup('Xylofon'), Dictionary(tmp_path).forms('goen')):
+        assert result['status'] == 'unavailable' and result['entries'] == [] and 'Reinstall' in result['error']
+    write_bundle(tmp_path, {**good, 'lod': {'lod-1.json': '[\n{"id": "BUCH1", "lemma": "Buch"\n]\n'}})
+    damaged = Dictionary(tmp_path).lookup('Buch')
+    assert damaged['status'] == 'unavailable' and 'Reinstall' in damaged['error']
+    write_bundle(tmp_path, {**good, 'lod': {'lod-1.json': '[\n["BUCH1"]\n]\n'}})   # valid JSON of the wrong shape
+    assert Dictionary(tmp_path).lookup('BUCH1')['status'] == 'unavailable'
+    (tmp_path / 'SOURCES.json').write_text('{"sources": []}', encoding='utf-8')
+    assert Dictionary(tmp_path).lookup('Buch')['status'] == 'unavailable'
+
+
+def test_examples_are_found_across_entries_by_their_wording(lod, tmp_path):
+    entries = ENTRIES + [
+        entry('LIESEN1', 'liesen', pos='VRB', meanings=[
+            meaning('LIESEN1UNI1', de=['lesen'], examples=['ech liesen e spannend Buch iwwer Lëtzebuerg', 'hie liest gär']),
+            meaning('LIESEN1UNI2', de=['vorlesen aus'], expression=['liesen aus'], examples=['si liest aus engem Buch vir'], register=['EGS'])])]
+    write_bundle(tmp_path, {'lod': {'lod-1.json': json_lines(entries)}, 'lod-tables': {'forms-1.json': json_lines(TABLES)}})
+    lod = Dictionary(tmp_path)
+    found = lod.examples('buch')
+    assert found['status'] == 'ok' and found['total_matches'] == 3
+    assert [(e['text'], e['entry']) for e in found['examples']] == [
+        ('e spannend Buch', 'Buch'), ('si liest aus engem Buch vir', 'liesen'), ('ech liesen e spannend Buch iwwer Lëtzebuerg', 'liesen')]
+    assert found['examples'][1]['expression'] == ['liesen aus'] and found['examples'][1]['means'] == {'de': ['vorlesen aus']}
+    assert found['examples'][1]['sense_register'] == ['EGS'] and 'means' not in found['examples'][0]
+    assert [e['text'] for e in lod.examples('spannend Buch', limit=1)['examples']] == ['e spannend Buch']
+    assert lod.examples('Buc')['status'] == 'not_found' and 'not proof' in lod.examples('Buc')['note']     # whole words only
+    for call in (lambda: lod.examples(' '), lambda: lod.examples('Buch', limit=0)):
+        with pytest.raises(ValueError):
+            call()
+    assert Dictionary(tmp_path / 'absent').examples('Buch')['status'] == 'unavailable'
+
+
+def test_a_word_with_an_entry_returns_that_entry_and_translation_notes_are_searched(lod, tmp_path):
+    assert [e['id'] for e in lod.lookup('Buch', exact_first=True)['entries']] == ['BUCH1', 'BUCH2']
+    assert len(lod.lookup('Buch')['entries']) > 2 and lod.lookup('Buch', exact_first=True)['total_matches'] > 2
+    assert [e['id'] for e in lod.lookup('Buchh', exact_first=True)['entries']] == ['BUCHHALTER1']     # nothing exact: related entries
+    dear = entry('LEIF1', 'léif', pos='ADJ', meanings=[{'id': 'LEIF1UNI1', 'translations': {'de': [['t', 'lieb'], ['c', 'sehr geehrt']]}}])
+    write_bundle(tmp_path, {'lod': {'lod-1.json': json_lines(ENTRIES + [dear])}, 'lod-tables': {'forms-1.json': json_lines(TABLES)}})
+    found = Dictionary(tmp_path).lookup('sehr geehrt', language='de')
+    assert [(e['id'], e['matched_as']) for e in found['entries']] == [('LEIF1', 'note on a translation')]
+    assert Dictionary(tmp_path).lookup('lieb', language='de')['entries'][0]['matched_as'] == 'translation'
+
