@@ -19,7 +19,7 @@ The official references for written Luxembourgish, as a careful editor would hav
 | State names | ministries, administrations, titles | search `references/state-names.md` |
 | Letters | salutation, closing, «du» or «Dir» (one page) | read `references/letters.md` |
 
-The users are mostly office workers who want a text they can send. Give them the finished text first, ready to copy. Add a short note only where it helps them: a change they might not expect, a choice that is theirs, a rule they asked about. Keep tool output out of the answer unless they ask, and never ask them to run anything.
+The users are mostly office workers who want a text they can send. Give them the finished text first, ready to copy. Add a short note only where it helps them: a change they might not expect, a choice that is theirs, a rule they asked about. Correcting is not rewriting: keep their words, order and tone where they are right, and name a word you replaced. Keep tool output out of the answer unless they ask, and never ask them to run anything.
 
 ## Orthography guide
 
@@ -68,11 +68,11 @@ python scripts/letztools.py examples "Rapport iwwer" "zoustänneg fir"   # in LO
 python scripts/letztools.py examples "dans le cadre de" --language fr    # in texts the ZLS had translated
 ```
 
-The risky word is the one nobody doubts: what German or French suggests often means something else here («Email» is enamel). `lookup` gives senses with examples, `--full` every one of them. `examples` shows which preposition follows and which verb goes with a noun; two wordings in one call can be compared by `total_matches`, which counts the exact wording. The gender LOD gives decides half of the endings around a noun, and no check catches a wrong one. A word LOD lacks is not wrong: it has 34,000 entries, the word list 367,000 forms. Register labels: EGS colloquial, FAM crude (not "familiar"), GEHUEW formal, VEREELZT archaic, NEOL new, PEJ pejorative, VULG vulgar, IRON ironic, KANNERSPROOCH child language.
+The risky word is the one nobody doubts: what German or French suggests often means something else here («Email» is enamel). `lookup` gives senses with examples, `--full` every one of them. For a French or German term LOD lacks («contrat de bail»), look up its main word («bail») or a synonym. `examples` shows which preposition follows and which verb goes with a noun; two wordings in one call can be compared by `total_matches`, which counts the exact wording. The gender LOD gives decides half of the endings around a noun, and no check catches a wrong one. A word LOD lacks is not wrong: it has 34,000 entries, the word list 367,000 forms. Register labels: EGS colloquial, FAM crude (not "familiar"), GEHUEW formal, VEREELZT archaic, NEOL new, PEJ pejorative, VULG vulgar, IRON ironic, KANNERSPROOCH child language.
 
 **Short rows.** From six words on, or with `--brief`, `lookup` and `forms` answer in short rows: one line per sense with one example, one line per table row. That suits checking a whole list at once, but leaves out the pronunciation and the other examples. A word named under `not_shown` did not fit in the answer; ask for it again.
 
-**Pronunciation.** LOD's phonetic transcription is the `ipa` line of an entry (`Haus`: hæːʊs). To see it, look up five words or fewer without `--brief`, or add `--full` to `lookup`. About one entry in seven has none; then say that LOD gives none, and mark a transcription of your own as yours.
+**Pronunciation.** LOD's phonetic transcription is the `ipa` line of an entry (`Haus`: hæːʊs). To see it, look up five words or fewer without `--brief`, or add `--full`. One entry in seven has none; then say so, and mark a transcription of your own as yours.
 
 ## Spellchecker
 
@@ -83,7 +83,7 @@ python scripts/letztools.py check --file draft.txt       # or --file - for stdin
 `check` returns what spellchecker.lu would underline, no more and no less: `spelling`, a form not in the official list, and `n_rule`, a final n that, going by this word and the next alone, should go or come back. It compares nothing across punctuation, a hyphen, a quotation mark or a line break. A long report lists the first 200 findings; `--max-findings N` lists more. Do not trust it 100%:
 
 - **It marks what is right:** names, foreign words, abbreviations, new compounds (about 4 words in 100 of official texts); «Rendez-vous», which it reads in two halves; one of the two forms where the guide leaves the n free («hu sech»); the n before foreign words, where the guide goes by the sound («en Job»).
-- **It passes what is wrong:** gender, case, verb form, word order, a wrong word that exists («de Buch», «mir geet», «eng Email»), «de» for «den» («de Auto»), many capitals, all punctuation.
+- **It passes what is wrong:** gender, case, verb form, word order, a wrong word that exists («de Buch», «mir geet», «eng Email»), «de» for «den» («de Auto»), a missing n before a number («de 20. Dezember»; read it aloud, zwanzegsten, so «den»), many capitals, all punctuation.
 
 So a mark is a question, and no findings never means the text is correct. Run it on every Luxembourgish text before you hand it over, your own included, and again after changes; then read the text once more yourself for agreement, case, word order, commas and meaning.
 

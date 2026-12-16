@@ -126,6 +126,16 @@ def test_instructions_match_the_offline_design():
     assert len(text.split()) < 1600
 
 
+def test_readme_links_only_what_a_release_or_the_repository_has():
+    readme = (ROOT / 'README.md').read_text(encoding='utf-8')
+    assert set(re.findall(r'releases/latest/download/([\w.-]+)', readme)) == {'letz-tools.zip'}
+    assert all((ROOT / image).is_file() for image in re.findall(r'(?:src|srcset)="(assets/[^"]+)"', readme))
+    # GitHub Copilot reads the marketplace file Claude uses and the manifest in the main folder.
+    manifest = json.loads((ROOT / 'plugin.json').read_text(encoding='utf-8'))
+    assert manifest['$schema'] == 'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json'
+    assert set(manifest) <= {'$schema', 'name', 'version', 'description', 'author', 'homepage', 'repository', 'license', 'keywords', 'extensions'}
+
+
 def test_packages_are_built_from_the_same_skill(tmp_path):
     built = tmp_path / 'dist'
     subprocess.run([sys.executable, str(ROOT / 'tools' / 'build_packages.py'), '--out', str(built)], check=True, capture_output=True)
@@ -145,6 +155,9 @@ def test_packages_are_built_from_the_same_skill(tmp_path):
                 wanted = {k: v for k, v in expected.items() if k.split('/')[0] not in {'agents', 'assets'}}
                 assert inside == wanted and 'SKILL.md' in names and len(names) <= 100
                 assert {Path(n).suffix for n in names} <= {'.md', '.txt', '.json', '.py'}
+                # Microsoft 365 Copilot takes 10 MB zipped and 50 MB unpacked, with at most 1,024 characters of description.
+                assert (built / name).stat().st_size <= 10_000_000 and sum(i.file_size for i in archive.infolist()) <= 50_000_000
+                assert len(head['description']) <= 1024
             else:
                 assert {k: v for k, v in inside.items() if k in expected} == expected
             if name == 'letz-tools-chatgpt.zip':

@@ -28,7 +28,7 @@ In practice: what is already established decides (the draft, the mail being answ
 | colleagues | «Léif Kolleeginnen a Kolleegen,» (Chamber reports), «Moien alleguer,» | «Bescht Gréiss» (10.2.1) |
 | familiar | «Léif Anne,», «Léiwe Marc,», «Salut» | «Léif Gréiss», «bis geschwënn» (LOD) |
 
-For French «Madame, Monsieur,» these sources have no Luxembourgish formula; «Gudde Moien,» does the job. «Dir Dammen an Dir Hären» is for an audience (LOD). «Merci am Viraus» (LOD) can precede the closing.
+For French «Madame, Monsieur,» these sources have no Luxembourgish formula; «Gudde Moien,» does the job. The long French closings («Veuillez agréer, Madame, …») become one of the polite ones above: LOD gives «mat ... Gréiss verbleiwen» for «prier d'agréer ses ... salutations». «Dir Dammen an Dir Hären» is for an audience (LOD). «Merci am Viraus» (LOD) can precede the closing.
 
 ## Words that go wrong
 
@@ -37,6 +37,7 @@ For French «Madame, Monsieur,» these sources have no Luxembourgish formula; «
 | e-mail | «E-Mail» (9.6.1) or «Mail», masculine or feminine; «Email» is enamel |
 | attached | «am Anhang», «an der Annex»; to attach is «uspéngelen»: «ech hunn der de Formulaire … ugespéngelt» (LOD); «annexéieren» is done to territory |
 | supporting document | «Beleeg», «Beleeger» |
+| rental agreement | «Bail» (LOD, for German «Mietvertrag» and French «bail») |
 | please | «wannechgelift», short «wgl.» (9.5.1, 8.5) |
 | on Tuesday | «en Dënschdeg» (the coming one); «dënschdes» (on Tuesday or on Tuesdays), so with a date «dënschdes, de véierten Abrëll» (8.3) |
 | to postpone, to cancel | «verleeën», «verréckelen»; «ofsoen» |

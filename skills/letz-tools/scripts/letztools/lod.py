@@ -20,6 +20,16 @@ VARIANT_LISTS = ('variant', 'variants')
 SIMPLE_TENSES = ('present', 'pastSimple', 'presentSimple')
 
 
+# Regular plurals of nouns, as (ending, singular). German nouns only, by their capital: «kann» is no form of «Kanne».
+# Dutch only after two consonants, where the spelling stays the same: «contracten», not «zaken».
+PLURALS = {'fr': ((r's$', ''), (r'(?<=eau|.eu)x$', ''), (r'(?<!e)aux$', 'al')), 'en': ((r'(?<!s)s$', ''), (r'ies$', 'y'), (r'(?<=s|x|z)es$', ''), (r'(?<=ch|sh)es$', '')),
+           'de': ((r'en$', ''), (r'[ens]$', ''), (r'innen$', 'in'), (r'(?<=t)en$', 'o')),
+           'pt': ((r's$', ''), (r'ões$', 'ão'), (r'(?<=r|z)es$', ''), (r'ais$', 'al'), (r'ns$', 'm')),
+           'nl': ((r'(?<=[^\Waeiouy]{2})en$', ''), (r'(?<=[^\Waeiouys]{2})s$', ''))}
+IRREGULAR = {'fr': {'baux': 'bail', 'travaux': 'travail', 'vitraux': 'vitrail', 'coraux': 'corail'},
+             'en': {'lives': 'life', 'theses': 'thesis', 'crises': 'crisis', 'analyses': 'analysis'}}
+
+
 def _needle(text):
     """How `text` appears inside the stored JSON, case-folded for a quick scan."""
     return json.dumps(text, ensure_ascii=False)[1:-1].casefold()
@@ -27,6 +37,42 @@ def _needle(text):
 
 def _whole(folded):
     return re.compile(r'(?<!\w)' + re.escape(folded) + r'(?!\w)')
+
+
+def _singulars(word, language):
+    """The word, and what it can be the plural of. Short words are left alone: «peux» is no form of «peu»."""
+    found = {word.casefold()}
+    if word.casefold() in IRREGULAR.get(language, ()):
+        found.add(IRREGULAR[language][word.casefold()])
+    elif len(word) >= 5 and (language != 'de' or word[0].isupper()):
+        found |= {re.sub(ending, singular, word).casefold() for ending, singular in PLURALS.get(language, ())}
+    return found
+
+
+def _words(text):
+    """The words of a text; punctuation counts as one, so that «3-5» is not «3.5»."""
+    return re.findall(r"\w+(?:-\w+)*|[^\w\s']", text)
+
+
+def _other_form(query, language):
+    """For a term: a test whether a list of words has it with nouns in the other number, and what each such text contains."""
+    wanted = _words(query)
+    if not wanted or not all(word.replace('-', '').isalpha() for word in wanted):
+        return None
+    known = [_singulars(word, language) for word in wanted]
+
+    def same(index, word):
+        if language == 'de' and word[0].isupper() != wanted[index][0].isupper():
+            return word.casefold() == wanted[index].casefold()
+        # A longer form of the word itself only within a term: «pompe à chaleur», «pompes à chaleur», but not «souri», «souris».
+        return word.casefold() in known[index] or len(wanted) > 1 and wanted[index].casefold() in _singulars(word, language)
+
+    def test(words, anywhere=False):
+        starts = range(len(words) - len(wanted) + 1) if anywhere else [0] if len(words) == len(wanted) else []
+        return any(all(same(index, words[start + index]) for index in range(len(wanted))) for start in starts)
+
+    # The last letters can differ («copy», «copies»); what comes before them is in both forms.
+    return test, max((min(forms, key=len)[:-2] or min(forms, key=len)[:1] for forms in known), key=len)
 
 
 def _clean(query):
@@ -137,6 +183,22 @@ def _rank_translation(entry, language, folded):
             if best is None or key < best[0]:
                 best = (key, label)
     return (best[0], best[1], matched) if best else None
+
+
+def _rank_other_form(entry, language, test, root):
+    """Like `_rank_translation`, for a term LOD has in the other number: «factures», «jours fériés»."""
+    best, matched = None, []
+    for position, (structure, _, meaning) in enumerate(_meanings(entry)):
+        for part in meaning.get('translations', {}).get(language, []):
+            # LOD brackets what can be left out: «demande (d'emploi)». The root is what the entry was found by.
+            if part[0] != 't' or root not in part[1].casefold() or not any(test(_words(text)) for text in (re.sub(r'[()]', '', part[1]), re.sub(r'\([^)]*\)', ' ', part[1]))):
+                continue
+            key = (1, bool(meaning.get('expression')), bool(meaning.get('register') or structure.get('register')), position)
+            if meaning['id'] not in matched:
+                matched.append(meaning['id'])
+            if best is None or key < best[0]:
+                best = (key, f'translation in another form: {part[1]}')
+    return (*best, matched) if best else None
 
 
 def _render_translations(parts):
@@ -258,6 +320,15 @@ class Dictionary:
             for query, ids in form_of.items():
                 for lod_id in ids & entries.keys():
                     ranked[query][lod_id] = ((2,), 'inflected form', (), entries[lod_id])
+        else:
+            # Only where nothing was found as typed: the same term in the singular or plural.
+            tests = {query: _other_form(query, language) for query, found in ranked.items() if not found}
+            tests = {query: test for query, test in tests.items() if test}
+            for entry in records('lod', list({_needle(root) for _, root in tests.values()}), self.folder) if tests else ():
+                for query, (test, root) in tests.items():
+                    rank = _rank_other_form(entry, language, test, root)
+                    if rank:
+                        ranked[query][entry['id']] = (*rank, entry)
         # Homographs: the entry with more senses first («kréien», to get, before «kréien», to crow).
         return {query: sorted(found.values(), key=lambda m: (m[0], len(m[3]['lemma']), m[3]['lemma'].casefold(),
                                                              -sum(1 for _ in _meanings(m[3])), m[3]['id']))
@@ -279,7 +350,8 @@ class Dictionary:
         keep = max(limit, len(exact)) if language == 'lb' else limit
         result['entries'] = [_present(entry, label, matched) for _, label, matched, entry in matches[:keep]]
         if not result['entries']:
-            result.update(status='not_found', note='No LOD match; this is not proof of a spelling error.')
+            result.update(status='not_found', note='No LOD match; this is not proof of a spelling error.' if language == 'lb' else
+                          'LOD has no translation with this wording. Try a synonym, the main word alone, or another language.')
         return result
 
     def lookup(self, query, limit=5, language='lb', exact_first=False):

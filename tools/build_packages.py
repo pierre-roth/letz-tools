@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""Build the ChatGPT, Claude and Gemini packages from one source tree.
+"""Build the ChatGPT, Claude, Gemini and Microsoft 365 Copilot packages from one source tree.
 
     dist/letz-tools-chatgpt.zip         ChatGPT / Codex plugin
     dist/letz-tools-claude-plugin.zip   Claude plugin (Customize > Plugins > upload)
     dist/letz-tools-claude.zip          Claude skill (Customize > Skills > upload)
-    dist/letz-tools.zip                 Gemini app skill (Customize > Skills > Create > Upload)
+    dist/letz-tools.zip                 Gemini app (Customize > Skills > Create > Upload) and
+                                        Microsoft 365 Copilot (Plugins > Add > Upload)
 
-The marketplaces install straight from the repository, so a build must not add
-anything the repository lacks: every package is a copy of tracked files.
-Antigravity installs from the repository as well and takes no archive.
+Only letz-tools.zip belongs in a GitHub release: the README links to it. ChatGPT,
+Claude, Antigravity and GitHub Copilot install straight from the repository's main
+branch, so a build must not add anything the repository lacks: every package is a
+copy of tracked files.
 """
 from __future__ import annotations
 
@@ -22,9 +24,11 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILL = ROOT / 'skills' / 'letz-tools'
-# Gemini rejects an upload that contains a file type it does not support.
-GEMINI_TYPES = {'.md', '.txt', '.json', '.py'}
-GEMINI_MAX_FILES, GEMINI_MAX_BYTES = 100, 100 * 1024 * 1024
+# Gemini rejects an upload that contains a file type it does not support. The size limits are those of
+# Microsoft 365 Copilot Cowork, the narrower ones (Gemini takes 100 files and 100 MB): learn.microsoft.com,
+# «Customize Copilot Cowork», 25 November 2026.
+UPLOAD_TYPES = {'.md', '.txt', '.json', '.py'}
+UPLOAD_MAX_FILES, UPLOAD_MAX_UNPACKED, UPLOAD_MAX_ZIP = 100, 50_000_000, 10_000_000
 GEMINI_SKIP = {'agents', 'assets'}          # ChatGPT interface metadata and its icons
 README_IMAGES = ('assets/brand/letztools-wordmark-on-dark.svg', 'assets/brand/letztools-wordmark-on-light.svg')
 
@@ -70,15 +74,15 @@ def check_data():
         raise SystemExit('The word list lacks n-rule metadata; run tools/harvest_spelling.py.')
 
 
-def check_gemini(folder):
+def check_upload(folder):
     files = [path for path in folder.rglob('*') if path.is_file()]
-    wrong = sorted(path.relative_to(folder).as_posix() for path in files if path.suffix not in GEMINI_TYPES)
+    wrong = sorted(path.relative_to(folder).as_posix() for path in files if path.suffix not in UPLOAD_TYPES)
     if wrong:
         raise SystemExit(f'File types Gemini may reject: {wrong}')
-    if len(files) > GEMINI_MAX_FILES or sum(path.stat().st_size for path in files) > GEMINI_MAX_BYTES:
-        raise SystemExit('The Gemini skill exceeds 100 files or 100 MB.')
+    if len(files) > UPLOAD_MAX_FILES or sum(path.stat().st_size for path in files) > UPLOAD_MAX_UNPACKED:
+        raise SystemExit('The upload exceeds 100 files or 50 MB unpacked.')
     if not (folder / 'SKILL.md').is_file():
-        raise SystemExit('SKILL.md must be in the main folder of the Gemini upload.')
+        raise SystemExit('SKILL.md must be in the main folder of the upload.')
 
 
 def main():
@@ -110,10 +114,10 @@ def main():
     claude = stage / 'claude'
     copy_tree(SKILL, claude / SKILL.name)
 
-    # Gemini app skill: SKILL.md in the main folder, supported file types only.
+    # Gemini and Microsoft 365 Copilot: SKILL.md in the main folder, supported file types only.
     gemini = stage / 'gemini' / SKILL.name
     copy_tree(SKILL, gemini, skip=GEMINI_SKIP)
-    check_gemini(gemini)
+    check_upload(gemini)
 
     out.mkdir(parents=True, exist_ok=True)
     archive(plugin, out / 'letz-tools-chatgpt.zip')
@@ -121,6 +125,8 @@ def main():
     archive(claude, out / 'letz-tools-claude.zip')
     # Gemini reads the skill's folder name from the ZIP's file name and requires it to equal the name in SKILL.md.
     archive(gemini, out / f'{SKILL.name}.zip')
+    if (out / f'{SKILL.name}.zip').stat().st_size > UPLOAD_MAX_ZIP:
+        raise SystemExit('letz-tools.zip exceeds the 10 MB Microsoft 365 Copilot takes.')
     shutil.rmtree(stage)
 
 

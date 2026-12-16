@@ -1,12 +1,13 @@
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/brand/letztools-wordmark-on-dark.svg">
-  <img src="assets/brand/letztools-wordmark-on-light.svg" width="340" alt="LëtzTools">
-</picture>
-<br><br>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/letztools-wordmark-on-dark.svg">
+    <img src="assets/brand/letztools-wordmark-on-light.svg" width="640" alt="LëtzTools">
+  </picture>
+</p>
 
-**The official Luxembourgish references, inside your AI assistant.**
+<p align="center"><strong>The official Luxembourgish references, inside your AI assistant.</strong></p>
 
-LëtzTools lets ChatGPT, Claude, Gemini and Antigravity write and proofread Luxembourgish
+LëtzTools lets ChatGPT, Claude, Gemini, Copilot and Antigravity write and proofread Luxembourgish
 with the official rule book, dictionary and spellchecker open beside them. It installs
 once. The references travel with it: no account, no API key, and your text is not sent to
 any other language service.
@@ -27,6 +28,8 @@ Try: “Improve this Luxembourgish email without changing its meaning.”
 | **ChatGPT**<br>desktop app | 1. Open **Plugins › Add › Add a marketplace**.<br>2. Paste `https://github.com/pierre-roth/letz-tools` into **Source** and leave the other fields blank.<br>3. Open the marketplace and select **Install** next to **LëtzTools**.<br>4. Use it in **Work** or **Codex** on that computer. | A workspace admin can [import the same marketplace from GitHub](https://help.openai.com/en/articles/20001504-importing-and-syncing-plugin-marketplaces-from-github), so colleagues can install **LëtzTools** from **Plugins**. |
 | **Claude**<br>chat and Cowork | 1. Open **Customize › Plugins** and choose **Add marketplace**.<br>2. Enter `pierre-roth/letz-tools`.<br>3. Install **LëtzTools**. | On Team and Enterprise plans, an owner can add it for everyone under **Organization settings › Plugins & skills**. |
 | **Gemini**<br>web and Mac app | 1. Download [letz-tools.zip](https://github.com/pierre-roth/letz-tools/releases/latest/download/letz-tools.zip) and keep its file name as it is.<br>2. On [gemini.google.com](https://gemini.google.com) open **Customize › Skills** and choose **Create › Upload**.<br>3. Select the ZIP, then **Upload** and **Create**. | Colleagues can receive it through **Share skill**. Google currently offers skills to personal accounts (18+). |
+| **Microsoft 365 Copilot**<br>with a Copilot Premium licence | 1. Download [letz-tools.zip](https://github.com/pierre-roth/letz-tools/releases/latest/download/letz-tools.zip).<br>2. In Copilot open **Plugins** and choose **Add › Upload**.<br>3. Select the ZIP. | In Cowork, open the skill and choose **Share**. |
+| **GitHub Copilot**<br>in VS Code | 1. Press **F1** and run **Chat: Install Plugin from Source**.<br>2. Enter `https://github.com/pierre-roth/letz-tools`. | Colleagues install it the same way. |
 | **Antigravity**<br>app, IDE and CLI | 1. In a terminal, run `agy plugin install https://github.com/pierre-roth/letz-tools`.<br>2. In the app, find **LëtzTools** under **Customizations › Installed**. | Colleagues install it with the same command. |
 
 ## What is inside

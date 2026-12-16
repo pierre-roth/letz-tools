@@ -1,4 +1,4 @@
-"""What 0.4.0 adds to 0.3.0: batches, forgiving searches, translated passages, and the pages beside the guide."""
+"""What 0.4 adds to 0.3.0: batches, forgiving searches, translated passages, and the pages beside the guide."""
 import json
 import re
 import subprocess
@@ -83,6 +83,55 @@ def test_examples_find_other_forms_and_separated_words_and_say_so():
     assert results['eis duzen']['total_matches'] == 0 and 'near each other' in results['eis duzen']['not_as_typed']
     assert 'duzen eis' in results['eis duzen']['examples'][0]['text']
     assert 'd’Ënnerlagen am Original' in run('examples', 'Original Ënnerlagen')['examples'][0]['text'].replace("'", '’')
+
+
+def foreign(language, *terms):
+    """The first entries for each term, the way it was found, and its result."""
+    results = run('lookup', *terms, '--language', language, '--brief')
+    return {result['query']: ([entry['lemma'] for entry in result['entries']], result) for result in results.get('results', [results])}
+
+
+def test_a_foreign_term_is_found_in_another_form():
+    first = {
+        'fr': {'pièces justificatives': 'Beleeg', 'employés communaux': 'Gemengebeamten', "demande d'emploi": 'Kandidatur', 'baux': 'Bail', 'jours fériés': 'Feierdag'},
+        'de': {'Rechnungen': 'Facture', 'Konten': 'Kont', 'öffentliche Ausschreibung': 'Soumissioun'},
+        'en': {'invoices': 'Facture', 'illnesses': 'Krankheet', 'lives': 'Liewen', 'theses': 'Thees'},
+        'pt': {'contratos': 'Vertrag'}, 'nl': {'contracten': 'Vertrag'}}
+    for language, wanted in first.items():
+        assert {term: lemmas[0] for term, (lemmas, _) in foreign(language, *wanted).items()} == wanted
+    entry = foreign('fr', 'pièces justificatives')['pièces justificatives'][1]['entries'][0]
+    assert entry['matched_as'] == 'translation in another form: pièce justificative'
+    assert foreign('fr', 'facture')['facture'][1]['entries'][0]['matched_as'] == 'translation'
+
+
+def test_another_form_is_the_same_words_and_nothing_less():
+    for language, terms in {'fr': ('contrat de bail', 'verre de vin', 'pompe à chaleur', 'le la', 'peux', 'souri', 'bac-5'), 'en': ('no fees', 'not as', 'glass of wine', 'door to door', 'C++'), 'de': ('Halter', 'kann', 'Beck')}.items():
+        for term, (lemmas, result) in foreign(language, *terms).items():
+            assert lemmas == [] and 'main word' in result['note'], term
+    # What is found as typed stays exactly as it was.
+    assert foreign('en', 'in charge')['in charge'][0] == ['verantwortlech', 'zoustänneg', 'leeden', 'responsabel']
+    assert foreign('nl', 'balen')['balen'][0] == ['Flemm']
+    # One word's result does not depend on the others in the call.
+    for language, terms in {'en': ('loudspeakers', 'speakers', 'telephones', 'phones', 'is', 'uses'), 'de': ('Fristverlängerung', 'Fristen')}.items():
+        together = foreign(language, *terms)
+        assert all(foreign(language, term)[term][0] == together[term][0] for term in terms)
+
+
+def test_translated_passages_in_another_form_say_so():
+    pump = run('examples', 'pompe à chaleur', '--language', 'fr')
+    assert 'Wärmepompel' in pump['examples'][0]['lb'] and 'another form' in pump['not_as_typed'] and pump['total_matches'] == 0
+    assert 'not_as_typed' not in run('examples', 'aide financière', '--language', 'fr')
+    twice = run('examples', 'pompe à chaleur', 'pompe à chaleur', '--language', 'fr')['results']
+    assert twice[0] == twice[1] and twice[0]['total_matches'] == 0
+    for language, phrase in (('fr', 'mise en demeure'), ('fr', 'baux'), ('en', 'no fees'), ('en', 'C++'), ('en', '3-5 days'), ('en', 'is lost')):     # not «demeure la mise», «bal», «3.5»
+        assert run('examples', phrase, '--language', language)['status'] == 'not_found'
+
+
+def test_the_check_says_nothing_of_an_n_missing_before_a_number():
+    # As the published check does; the instructions tell the assistant to look.
+    assert run('check', 'den 5. Abrëll')['findings'][0]['suggestions'] == ['de']
+    assert run('check', 'de 20. Dezember')['findings'] == []
+    assert 'de 20. Dezember' in (SKILL / 'SKILL.md').read_text(encoding='utf-8')
 
 
 def test_translated_passages():
