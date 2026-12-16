@@ -90,7 +90,7 @@ def test_check_reports_spelling_and_n_rule_in_a_real_paragraph():
     assert found == EXPECTED_PARAGRAPH
     assert all(text[f['start']:f['end']] == f['text'] for f in result['findings'])
     assert 'cc-zero' in result['source'] and SUMMARY['spellchecker']['resource_published'] in result['source']
-    assert set(result) == {'source', 'status', 'word_occurrences', 'findings', 'findings_total'}
+    assert set(result) == {'source', 'status', 'scope', 'word_occurrences', 'findings', 'findings_total'}
     code, plain = run('check', '--file', '-', stdin=text)
     assert 'start' not in plain['findings'][0] and plain['findings_total'] == len(EXPECTED_PARAGRAPH)
     code, clean = run('check', '--text', 'Ech hunn e Buch kaaft.')

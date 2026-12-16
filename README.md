@@ -4,12 +4,21 @@
 </picture>
 <br><br>
 
-Write and proofread Luxembourgish in ChatGPT, Claude, Gemini and Antigravity. LëtzTools gives the
-assistant the official references: it reads the official orthography guide, marks what
-spellchecker.lu would mark, and looks up words, forms and example sentences in LOD.
+**The official Luxembourgish references, inside your AI assistant.**
 
-Everything is bundled: it works offline, your text is not sent to any language
-service, and there is no account, API key or server to set up.
+LëtzTools lets ChatGPT, Claude, Gemini and Antigravity write and proofread Luxembourgish
+with the official rule book, dictionary and spellchecker open beside them. It installs
+once. The references travel with it: no account, no API key, and your text is not sent to
+any other language service.
+
+## What you can ask for
+
+- **Write** an e-mail or a letter, with the right greeting, closing and «du» or «Dir».
+- **Proofread** a text and get it back ready to send, with a note on what changed.
+- **Translate** from or into French, German and English.
+- **Ask** about a spelling, the n-rule, a word form or a meaning, and get the rule with its section.
+
+Try: “Improve this Luxembourgish email without changing its meaning.”
 
 ## Install
 
@@ -20,24 +29,38 @@ service, and there is no account, API key or server to set up.
 | **Gemini**<br>web and Mac app | 1. Download [letz-tools.zip](https://github.com/pierre-roth/letz-tools/releases/latest/download/letz-tools.zip) and keep its file name as it is.<br>2. On [gemini.google.com](https://gemini.google.com) open **Customize › Skills** and choose **Create › Upload**.<br>3. Select the ZIP, then **Upload** and **Create**. | Colleagues can receive it through **Share skill**. Google currently offers skills to personal accounts (18+). |
 | **Antigravity**<br>app, IDE and CLI | 1. In a terminal, run `agy plugin install https://github.com/pierre-roth/letz-tools`.<br>2. In the app, find **LëtzTools** under **Customizations › Installed**. | Colleagues install it with the same command. |
 
-Try: “Improve this Luxembourgish email without changing its meaning.”
+## What is inside
 
-The references are snapshots of the official word list, the LOD dictionary and the
-official orthography guide; each result names its source and date. LëtzTools is an
-independent project, not a product of the Zenter fir d'Lëtzebuerger Sprooch.
+Luxembourgish spelling is decided by three official references, in this order:
 
-## What it runs
+1. **[D'Lëtzebuerger Orthografie](https://zls.gouvernement.lu/lb/orthographe.html)**, the complete rule book. The assistant reads it and can name the section behind a correction.
+2. **[LOD](https://lod.lu)**, the Lëtzebuerger Online Dictionnaire: meanings, translations, pronunciation, 59,000 example sentences and all inflection tables.
+3. **[spellchecker.lu](https://spellchecker.lu)**, as a backup: the official list of 367,000 word forms and its n-rule check.
+
+All three come from the Zenter fir d'Lëtzebuerger Sprooch (ZLS). Beside them:
+
+- **A grammar.** How verbs, articles, pronouns and word order work, which no spellchecker covers: chapters of Caroline Döhmer's *[Aspekte der luxemburgischen Syntax](https://www.melusinapress.lu/projects/aspekte-der-luxemburgischen-syntax)* and a summary of the chapter on verbs in the ZLS's *D'Lëtzebuerger Verben*, which is also Döhmer's.
+- **Translated texts.** 10,800 passages that the ZLS had translated into French, German and English by professionals.
+- **Official names.** The state's own list of ministries, administrations and titles.
+- **A page on letters**: greetings, closings, «du» and «Dir».
+
+The spelling check marks exactly what spellchecker.lu would mark: unknown words and slips in
+the n-rule. It does not check grammar or word choice, and some of its marks are not mistakes.
+The assistant knows this and reads every mark with the rule book beside it.
+
+## Privacy and what it runs
 
 The assistant runs small Python scripts from the skill's own folder to search the
-bundled word list, dictionary and guide. They need nothing installed, open no network
-connection and keep no history. The `tools` folder holds the maintainer's scripts for
-rebuilding the data: only those download the official datasets and query the public LOD
-service, and they are not part of what the assistant runs.
+bundled references. They use the assistant's own Python, open no network connection and keep no
+history. The `tools` folder holds the maintainer's scripts for rebuilding the data; only
+those download the sources, and they are not part of what the assistant runs.
 
 ## Licence
 
-The code is under the [MIT licence](LICENSE). The bundled reference data comes from the
-Zenter fir d'Lëtzebuerger Sprooch and is described under
-[Data sources](https://github.com/pierre-roth/letz-tools/blob/main/docs/DATA.md).
+The code is under the [MIT licence](LICENSE). The dictionary, the word list, the
+translated texts and the state names are open data (CC0); the grammar chapters are by Caroline Döhmer, Melusina Press, under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), shortened for this use. *D'Lëtzebuerger Orthografie* is © its publishers. Every
+source is listed under [Data sources](https://github.com/pierre-roth/letz-tools/blob/main/docs/DATA.md).
+LëtzTools is an independent project, not a ZLS product.
 
 [Privacy](https://github.com/pierre-roth/letz-tools/blob/main/docs/PRIVACY.md) · [Terms](https://github.com/pierre-roth/letz-tools/blob/main/docs/TERMS.md) · [Data sources](https://github.com/pierre-roth/letz-tools/blob/main/docs/DATA.md)

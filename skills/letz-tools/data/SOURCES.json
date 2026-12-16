@@ -82,6 +82,40 @@
    ],
    "bundled_bytes": 187194,
    "sections": 183
+  },
+  "translations": {
+   "title": "Méisproochegen Iwwersetzungskorpus fir d'Lëtzebuergescht",
+   "publisher": "Zenter fir d'Lëtzebuerger Sprooch",
+   "licence": "cc-zero",
+   "dataset": "https://data.public.lu/datasets/meisproochegen-iwwersetzungskorpus-fir-dletzebuergescht/",
+   "resource": "LU-FR-DE-EN",
+   "resource_url": "https://download.data.public.lu/resources/meisproochegen-iwwersetzungskorpus-fir-dletzebuergescht/20260508-134457/lu-fr-de-en.zip",
+   "sha256": "bd8316e17f59c0e316c45f3f83add2dd8775a2426a8d1a95013bf2e57584e163",
+   "resource_published": "2026-05-15",
+   "bundled_files": [
+    "parallel-1.txt",
+    "parallel-2.txt"
+   ],
+   "bundled_bytes": 4406533,
+   "segments": 10807,
+   "lb_words": 149486,
+   "by_source": {
+    "lod.lu": 5795,
+    "rtl.lu": 1918,
+    "chd.lu": 1604,
+    "100komma7.lu": 1199,
+    "gouvernement.lu": 291
+   },
+   "columns": [
+    "id",
+    "source",
+    "kind",
+    "date",
+    "lb",
+    "fr",
+    "de",
+    "en"
+   ]
   }
  }
 }

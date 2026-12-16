@@ -4,7 +4,7 @@ LëtzTools is an independent Luxembourgish writing tool maintained by Pierre Rot
 
 ## What the skill sends
 
-Nothing. Since version 0.2 the word list, the dictionary and the orthography guide are bundled with the skill. Spelling checks, dictionary lookups and rule searches read those bundled files inside the assistant's own code environment. The helpers open no network connection: no words, search terms or documents go to spellchecker.lu, LOD, the guide's publisher or the maintainer.
+Nothing. The word list, the dictionary, the orthography guide, the grammar, the translated texts and the state names are bundled with the skill. Spelling checks, dictionary lookups and rule searches read those bundled files inside the assistant's own code environment. The helpers open no network connection: no words, search terms or documents go to spellchecker.lu, LOD, the guide's publisher or the maintainer.
 
 Results can contain links to lod.lu, spellchecker.lu and the official guide. A link is only followed if you or your assistant open it; that visit is then subject to the site's own policy.
 

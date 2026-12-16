@@ -25,6 +25,10 @@ def _needle(text):
     return json.dumps(text, ensure_ascii=False)[1:-1].casefold()
 
 
+def _whole(folded):
+    return re.compile(r'(?<!\w)' + re.escape(folded) + r'(?!\w)')
+
+
 def _clean(query):
     """Composed accents and the straight apostrophe LOD uses."""
     return unicodedata.normalize('NFC', query.strip()).replace('’', "'").replace('‘', "'")
@@ -73,9 +77,11 @@ def _table_forms(record):
     forms = set()
     for cell in cells:
         for form in str(cell or '').split(' / '):
-            form = form.strip().rstrip('!').strip()
-            if form and ' ' not in form:
-                forms.add(form)
+            # As printed, and without what stands in brackets: «stinn (mech)», «versoff(en)».
+            for form in (form, re.sub(r'\s*\([^)]*\)', '', form)):
+                form = form.strip().rstrip('!').strip()
+                if form and ' ' not in form:
+                    forms.add(form)
     return forms
 
 
@@ -252,7 +258,9 @@ class Dictionary:
             for query, ids in form_of.items():
                 for lod_id in ids & entries.keys():
                     ranked[query][lod_id] = ((2,), 'inflected form', (), entries[lod_id])
-        return {query: sorted(found.values(), key=lambda m: (m[0], len(m[3]['lemma']), m[3]['lemma'].casefold(), m[3]['id']))
+        # Homographs: the entry with more senses first («kréien», to get, before «kréien», to crow).
+        return {query: sorted(found.values(), key=lambda m: (m[0], len(m[3]['lemma']), m[3]['lemma'].casefold(),
+                                                             -sum(1 for _ in _meanings(m[3])), m[3]['id']))
                 for query, found in ranked.items()}
 
     @staticmethod
@@ -300,51 +308,131 @@ class Dictionary:
                     for query in queries]
         return [self._result(query, found[query], source, limit, language, exact_first=exact_first) for query in queries]
 
-    def examples(self, phrase, limit=10):
-        """LOD's example sentences that contain a word or phrase, whatever entry they belong to.
+    def as_translation(self, queries, languages=('de', 'fr', 'en')):
+        """For each query, the entries that give it as a translation: «Gefühl», looked up as Luxembourgish, leads to «Gefill»."""
+        folded = {query: query.casefold() for query in queries}
+        hits = {query: {} for query in folded}
+        for entry in records('lod', list({_needle(query) for query in folded}), self.folder) if folded else ():
+            for _, _, meaning in _meanings(entry):
+                for language in languages:
+                    terms = {part[1].casefold().removeprefix('to ' if language == 'en' else '\n')
+                             for part in meaning.get('translations', {}).get(language, []) if part[0] == 't'}
+                    for query, value in folded.items():
+                        if (value.removeprefix('to ') if language == 'en' else value) in terms and entry['lemma'] not in hits[query].setdefault(language, []):
+                            hits[query][language].append(entry['lemma'])
+        return {query: {language: lemmas[:6] for language, lemmas in found.items() if lemmas} for query, found in hits.items()}
 
-        The phrase is matched as written (case ignored, whole words). Each
-        sentence comes with the entry and sense it illustrates.
+    def examples(self, phrase, limit=10):
+        """LOD's example sentences that contain a word or phrase, whatever entry they belong to."""
+        return self.examples_many([phrase], limit)[0]
+
+    def examples_many(self, phrases, limit=10):
+        """`examples` for several phrases, reading the bundled files once.
+
+        A phrase is matched as written (case ignored, whole words). Where that
+        leaves room, a single word is completed with sentences that have another
+        form of it, and a phrase that is not found with sentences that have all
+        its words near each other: «eis duzen» is «duzen eis» there.
         """
-        if not isinstance(phrase, str) or not phrase.strip():
+        phrases = list(phrases)
+        if not phrases or not all(isinstance(phrase, str) and phrase.strip() for phrase in phrases):
             raise ValueError('Enter a word or phrase to find in the example sentences')
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 50:
             raise ValueError('The number of examples must be between 1 and 50')
-        query = _clean(phrase)
-        result = {'status': 'unavailable', 'query': query, 'examples': []}
-        pattern = re.compile(r'(?<!\w)' + re.escape(query.casefold()) + r'(?!\w)')
+        queries = list(dict.fromkeys(_clean(phrase) for phrase in phrases))
         try:
-            result['source'] = self._source()
-            found = []
-            for entry in records('lod', [_needle(query)], self.folder):
-                for _, _, meaning in _meanings(entry):
-                    for order, example in enumerate(e for e in meaning.get('examples', []) if pattern.search(e['text'].casefold())):
-                        item = {'text': example['text'], 'entry': entry['lemma']}
-                        for key in ('register', 'gloss'):
-                            if example.get(key):
-                                item[key] = example[key]
-                        if meaning.get('register'):
-                            item['sense_register'] = meaning['register']
-                        if meaning.get('expression'):       # the sentence illustrates a fixed expression
-                            item['expression'] = meaning['expression']
-                            sense = {language: [part[1] for part in parts if part[0] == 't'][:2]
-                                     for language, parts in meaning.get('translations', {}).items() if language in ('de', 'fr', 'en')}
-                            item['means'] = {language: terms for language, terms in sense.items() if terms}
-                        found.append(((order, len(example['text']), entry['lemma'].casefold(), example['text']), item))
+            source = self._source()
+            entries = list(records('lod', [_needle(query) for query in queries], self.folder))
+            results = {query: self._sentences(query, entries, source, limit) for query in queries}
+            self._other_forms({query: result for query, result in results.items()
+                               if not re.search(r'\s', query) and result['total_matches'] < limit}, limit)
+            for query, result in results.items():
+                if result['total_matches'] == 0 and re.search(r'\s', query):
+                    self._any_order(query, result, limit)
         except DataError as error:
-            result['error'] = str(error)
-            return result
-        # One sentence per sense first, short before long, so that the first rows show different uses.
-        found.sort(key=lambda pair: pair[0])
-        seen, rows = set(), []
-        for _, item in found:
-            if item['text'] not in seen:
-                seen.add(item['text'])
-                rows.append(item)
-        result.update(status='ok' if rows else 'not_found', total_matches=len(rows), examples=rows[:limit])
-        if not rows:
-            result['note'] = 'No LOD example sentence has this wording; that is not proof that it is wrong. Try another form of the word.'
-        return result
+            return [{'status': 'unavailable', 'query': _clean(phrase), 'examples': [], 'error': str(error)} for phrase in phrases]
+        for result in results.values():
+            if not result['examples']:
+                result.update(status='not_found', note='No LOD example sentence has this wording; that is not proof that it is wrong.')
+        return [dict(results[_clean(phrase)]) for phrase in phrases]
+
+    @staticmethod
+    def _matching(patterns, entries, fold=str.casefold):
+        """The sentences that match every pattern, with the first match. One sentence per sense first, short before long."""
+        found = []
+        for entry in entries:
+            for _, _, meaning in _meanings(entry):
+                order = 0
+                for example in meaning.get('examples', []):
+                    matches = [pattern.search(fold(example['text'])) for pattern in patterns]
+                    if not all(matches):
+                        continue
+                    item = {'text': example['text'], 'entry': entry['lemma']}
+                    for key in ('register', 'gloss'):
+                        if example.get(key):
+                            item[key] = example[key]
+                    if meaning.get('register'):
+                        item['sense_register'] = meaning['register']
+                    if meaning.get('expression'):       # the sentence illustrates a fixed expression
+                        item['expression'] = meaning['expression']
+                        sense = {language: [part[1] for part in parts if part[0] == 't'][:2]
+                                 for language, parts in meaning.get('translations', {}).items() if language in ('de', 'fr', 'en')}
+                        item['means'] = {language: terms for language, terms in sense.items() if terms}
+                    found.append(((order, len(example['text']), entry['lemma'].casefold(), example['text']), item, matches[0].group(0)))
+                    order += 1
+        found.sort(key=lambda row: row[0])
+        rows = {}
+        for _, item, word in found:
+            rows.setdefault(item['text'], (item, word))         # a sentence printed in several entries counts once, at its first place
+        return list(rows.values())
+
+    def _sentences(self, query, entries, source, limit):
+        rows = self._matching([_whole(query.casefold())], entries)
+        return {'status': 'ok', 'query': query, 'examples': [item for item, _ in rows[:limit]], 'source': dict(source), 'total_matches': len(rows)}
+
+    def _any_order(self, query, result, limit):
+        words = sorted(re.findall(r'\w+', query.casefold()))
+        if not words:
+            return
+        rows = self._matching([_whole(word) for word in set(words)], records('lod', [_needle(max(words, key=len))], self.folder))
+        close = []
+        for item, _ in rows:
+            text = re.findall(r'\w+', item['text'].casefold())
+            windows = (text[start:start + len(words) + 2] for start in range(len(text)))
+            if any(all(window.count(word) >= words.count(word) for word in words) for window in windows):
+                close.append(item)
+        if close:
+            result.update(examples=close[:limit], not_as_typed=f'Not found as typed; {len(close)} in which these words stand near each other.')
+
+    def _other_forms(self, results, limit):
+        """Complete short results with sentences that have another form of the word, as LOD spells it."""
+        found = self._search(results, 'lb') if results else {}
+        chosen = {}
+        for word, matches in found.items():
+            best = [m[3] for m in matches if m[0][0] <= 1] or [m[3] for m in matches if m[0][0] == 2]
+            if best:
+                chosen[word] = best
+        tables = self._tables(entry['id'] for entries in chosen.values() for entry in entries)
+        wanted = {}
+        for word, entries in chosen.items():
+            forms = {entry['id']: {entry['lemma'], *_own_forms(entry)}.union(*(_table_forms(t) for t in tables.get(entry['id'], [])))
+                     for entry in entries}
+            # «Gréiss» is the plural of «Grouss» and, in small letters, a form of «gréissen»: the spelling as typed decides.
+            typed = [own for own in forms.values() if word in own] or list(forms.values())
+            others = {form for own in typed for form in own if form.casefold() != word.casefold() and ' ' not in form}
+            if others:
+                wanted[word] = (others, {entry['lemma'] for entry in entries})
+        entries = list(records('lod', list({_needle(form) for forms, _ in wanted.values() for form in forms}), self.folder)) if wanted else []
+        for word, (forms, lemmas) in wanted.items():
+            result = results[word]
+            seen = {row['text'] for row in result['examples']}
+            pattern = re.compile(r'(?<!\w)(?:' + '|'.join(map(re.escape, sorted(forms, key=len, reverse=True))) + r')(?!\w)')
+            rows = [(item, form) for item, form in self._matching([pattern], entries, fold=str) if item['text'] not in seen]
+            rows.sort(key=lambda row: row[0]['entry'] not in lemmas)        # the word's own entry first
+            more = [{'form': form, **item} for item, form in rows[:limit - len(result['examples'])]]
+            if more:
+                result['examples'] += more
+                result['other_forms'] = 'Sentences with `form` have another form of the word; that spelling can also belong to a different word.'
 
     def _attach_forms(self, result, tables):
         for entry in result['entries']:

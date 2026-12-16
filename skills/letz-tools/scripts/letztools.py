@@ -3,6 +3,7 @@
 from pathlib import Path
 import sys
 
+sys.dont_write_bytecode = True       # the skill folder is often read-only
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from letztools.cli import main
 

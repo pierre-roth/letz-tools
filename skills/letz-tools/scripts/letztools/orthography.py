@@ -40,6 +40,7 @@ def _fold_with_map(text):
     """`_fold(text)` and, for each of its characters, the index in `text` it came from («ß» folds to two)."""
     pieces = [_fold(char) for char in text]
     return ''.join(pieces), [index for index, piece in enumerate(pieces) for _ in piece]
+ENDINGS = ('n', 'e', 'en', 'er')         # what a plural or the n-rule adds
 
 
 class OrthographyGuide:
@@ -103,9 +104,9 @@ class OrthographyGuide:
         asked = query.removeprefix('§').replace(' ', '').rstrip('.')
         numbered = {asked} if re.fullmatch(SECTION, asked) else set()
         if numbered & {s['section'] for s in sections}:
-            ranked = [(1000.0, s) for s in sections if s['section'] in numbered]
+            ranked, endings = [(1000.0, s) for s in sections if s['section'] in numbered], []
         else:
-            ranked = []
+            ranked, endings = [], []
             for section, words in zip(sections, documents):
                 if not section['text'].strip():
                     continue
@@ -114,6 +115,11 @@ class OrthographyGuide:
                 # A compound may be split in a heading: «Groussschreiwung» ~ «Grouss- a Klengschreiwung».
                 partial = {t for t in terms - matches if len(t) >= 8 and any(len(w) >= 5 and w in t for w in title_terms)}
                 if not matches and not partial:
+                    # Below those that have the word itself: those with its plural or n-form. «Uried» also finds «Urieden».
+                    near = {t for t in terms for w in words if min(len(w), len(t)) >= 5
+                            and (w.removeprefix(t) in ENDINGS or t.removeprefix(w) in ENDINGS)}
+                    if near:
+                        endings.append((len(near) / len(terms), section))
                     continue
                 score = sum(math.log(1 + len(sections) / (1 + frequency[t])) * (3 if t in title_terms else 1) for t in matches)
                 score += sum(math.log(1 + len(sections)) for _ in partial)
@@ -122,7 +128,9 @@ class OrthographyGuide:
                 if phrase and phrase in ' '.join(_tokens(contexts[section['section']])):
                     score += 10
                 ranked.append((score, section))
+            endings.sort(key=lambda pair: -pair[0])
         ranked.sort(key=lambda pair: -pair[0])
+        ranked += endings
         hits = []
         for score, section in ranked[:limit]:
             hit = dict(section)

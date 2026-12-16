@@ -199,6 +199,6 @@ def test_batched_lookup_and_forms_match_single_calls_and_compact_keeps_infobox_n
     write_bundle(tmp_path, {'lod': {'lod-1.json': json_lines(ENTRIES + [noted])}, 'lod-tables': {'forms-1.json': json_lines(TABLES)}})
     comp = compact_lookup(Dictionary(tmp_path).lookup('Test'))
     boxes = comp['entries'][0]['infoboxes']
-    assert [b['label'] for b in boxes] == ['usage', 'grammar']
+    assert [b['label'] for b in boxes] == ['usage']         # a remark that the data gives as a bare code only says nothing
     assert all('lists' not in b for b in boxes)
 
