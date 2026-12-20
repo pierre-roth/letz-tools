@@ -41,7 +41,7 @@ def compact_lookup(result):
     for entry in result.get('entries', []):
         meanings = entry.get('meanings', [])
         entry['meanings_total'] = len(meanings)
-        # Senses that matched a translation search come first.
+        # Show the matching expression or translation even when it is a late sense.
         meanings = [m for m in meanings if m.get('matches_search')] + [m for m in meanings if not m.get('matches_search')]
         entry['meanings'] = meanings[:MAX_MEANINGS if searched == 'lb' else 3]
         for meaning in entry['meanings']:
@@ -236,13 +236,15 @@ def plain_rule(rule):
 def parser():
     root = argparse.ArgumentParser(description='LëtzTools: the official Luxembourgish orthography guide, dictionary and spellchecker data, offline. JSON output.')
     commands = root.add_subparsers(dest='command', required=True)
-    check = commands.add_parser('check', help='What spellchecker.lu would mark in a text: unknown words and the n-rule, nothing else',
-                                description='What spellchecker.lu would mark, word by word: forms missing from the official word list, and a final n that '
+    check = commands.add_parser('check', help='Check spelling and the n-rule offline, optionally with editorial guidance',
+                                description='Offline check using spellchecker.lu data, word by word: forms missing from the official word list, and a final n that '
                                             'does not fit the next word. Marks can be wrong and mistakes can pass: no findings does not mean a correct text.')
     source = check.add_mutually_exclusive_group()
     source.add_argument('words', nargs='*', default=[], metavar='TEXT', help='the text itself, for a phrase or a few words')
     source.add_argument('--text', help='the same as TEXT')
     source.add_argument('--file', help='UTF-8 text file; use - for stdin')
+    check.add_argument('--review', action='store_true',
+                       help='protect addresses and inline code, explain n-rule exceptions and check date articles')
     check.add_argument('--offsets', action='store_true', help='add start and end of each finding (code points, end exclusive)')
     check.add_argument('--tokens', action='store_true', help='include every token and its metadata')
     check.add_argument('--max-findings', '--limit', dest='max_findings', type=int, default=MAX_FINDINGS, help=f'findings to list (default {MAX_FINDINGS})')
@@ -260,6 +262,7 @@ def parser():
     examples.add_argument('phrase', nargs='+', help='one or more words or quoted phrases, each searched on its own')
     examples.add_argument('--language', choices=PASSAGE_LANGUAGES,
                           help='the phrase is in this language: show how translated news and official texts say it in Luxembourgish')
+    examples.add_argument('--brief', action='store_true', help='default to three examples, keeping their source and wording')
     examples.add_argument('--limit', type=int, help='sentences per phrase (default 10, or 5 with --language)')
     rules = commands.add_parser('rules', help='Search the official orthography guide (Luxembourgish terms work best)')
     rules.add_argument('query', nargs='+')
@@ -283,9 +286,10 @@ def main(argv=None):
             if args.text is None and args.file is None and not args.words:
                 raise ValueError('Give the text: --file draft.txt, --file - for stdin, or the text itself')
             text = args.text if args.text is not None else read_text(args.file) if args.file is not None else ' '.join(args.words)
-            result = limit_findings(Spellchecker().check(text, include_tokens=args.tokens), args.max_findings)
+            result = limit_findings(Spellchecker().check(text, include_tokens=args.tokens, review=args.review), args.max_findings)
             if result.get('status') == 'ok':
-                result = {'status': 'ok', 'scope': CHECK_SCOPE, **result}
+                scope = ('Editorial review. Tokens are raw. Verify suggestions in context. ' if args.review else '') + CHECK_SCOPE
+                result = {'status': 'ok', 'scope': scope, **result}
             if not args.offsets:
                 for finding in result['findings']:
                     del finding['start'], finding['end']
@@ -300,6 +304,8 @@ def main(argv=None):
             results = [compact_forms(item) for item in Dictionary().forms_many(args.query)]
             result = several([brief_forms(item) for item in results] if args.brief or len(args.query) >= BRIEF_FROM else results)
         elif args.command == 'examples':
+            if args.brief and args.limit is None:
+                args.limit = 3
             if args.language:
                 result = several(passages(args.phrase, args.language, 5 if args.limit is None else args.limit))
             else:

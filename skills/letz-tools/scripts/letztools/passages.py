@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from .data import DataError, bundled_files, read, sources
-from .lod import _clean, _other_form, _whole, _words
+from .lod import _candidate, _clean, _other_form, _whole, _words
 
 COLUMNS = ('id', 'source', 'kind', 'date', 'lb', 'fr', 'de', 'en')
 LANGUAGES = ('fr', 'de', 'en')
@@ -18,7 +18,7 @@ def passages(phrases, language, limit=5, folder=None):
         raise ValueError('The translated passages are searched in fr, de or en')
     queries = [_clean(phrase) for phrase in phrases]
     patterns = {query: _whole(query.casefold()) for query in queries}
-    other_form = {query: _other_form(query, language) or (None, '') for query in queries}
+    other_form = {query: _other_form(query, language, passage=True) or (None, ()) for query in queries}
     rows, near = {query: [] for query in queries}, {query: [] for query in queries}
     try:
         source = sources('translations', folder)
@@ -30,9 +30,9 @@ def passages(phrases, language, limit=5, folder=None):
                 as_written = _clean(row[language])
                 text = as_written.casefold()
                 for query, pattern in patterns.items():
-                    test, root = other_form[query]
+                    test, anchors = other_form[query]
                     found = rows if pattern.search(text) else None
-                    if found is None and test and not rows[query] and root in text and test(_words(as_written), anywhere=True):
+                    if found is None and test and not rows[query] and _candidate(text, anchors) and test(_words(as_written), anywhere=True):
                         found = near
                     if found is not None:
                         origin = ', '.join(part for part in (row['source'], row['kind'], row['date']) if part)

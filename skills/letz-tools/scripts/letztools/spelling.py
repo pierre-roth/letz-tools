@@ -398,7 +398,7 @@ class Spellchecker:
             self._words = word_list()
         return self._words
 
-    def check(self, text: str, *, max_suggestions: int = 8, include_tokens: bool = False) -> dict:
+    def check(self, text: str, *, max_suggestions: int = 8, include_tokens: bool = False, review: bool = False) -> dict:
         """Findings for a whole text. Offsets are code points; `end` is exclusive."""
         if not isinstance(text, str):
             raise ValueError('The text must be a string.')
@@ -410,13 +410,30 @@ class Spellchecker:
         # Decomposed accents (ë typed as e + ¨) are looked up in their composed form.
         composed = {token: unicodedata.normalize('NFC', token) for token in distinct}
         metadata = {token: words.metadata(composed[token]) for token in distinct}
+        candidates = distinct
+        if review:
+            from .review import annotate, join_compounds, outside, protected_spans
+            protected = protected_spans(text)
+            editorial = list(join_compounds(text, spans, words)) if '-' in text else spans
+            candidates = dict.fromkeys(s['text'] for s in outside(editorial, protected) if not s['separator'])
         deadline = time.monotonic() + DEEP_SEARCH_SECONDS
         suggestions = {}
-        for position, token in enumerate(token for token in distinct if not metadata[token]['correct']):
+        for position, token in enumerate(token for token in candidates if token in metadata and not metadata[token]['correct']):
             deep = position < DEEP_SEARCH_WORDS and time.monotonic() < deadline
             suggestions[token] = words.suggest(composed[token], max_suggestions, deep=deep)
         rows, findings = assemble(text, metadata, suggestions, spans)
         result = {'status': 'ok', 'word_occurrences': len(rows), 'findings': findings, 'source': sources('spellchecker')}
+        if review:
+            result['raw_findings_total'] = len(findings)
+            result['protected_count'] = len(protected)
+            if len(editorial) != len(spans):
+                expanded = dict(metadata)
+                for span in editorial:
+                    term = span['text']
+                    if not span['separator'] and term not in expanded:
+                        expanded[term] = words.metadata(unicodedata.normalize('NFC', term))
+                _, findings = assemble(text, expanded, suggestions, editorial)
+            result['findings'] = annotate(text, findings, protected)
         if include_tokens:
             result['tokens'] = rows
             result['metadata'] = metadata

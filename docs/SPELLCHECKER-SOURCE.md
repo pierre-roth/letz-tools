@@ -1,10 +1,8 @@
 # Offline spelling and n-rule check
 
-The `check` command makes no network request. It replays, on bundled data, what
-spellchecker.lu does with its own service, and reports the same findings: no
-finding is added and none is left out. Judging a finding is left to the
-assistant, which has the official orthography guide next to it (see
-[ORTHOGRAPHY-SOURCE.md](ORTHOGRAPHY-SOURCE.md)).
+The `check` command uses the published editor's word-by-word logic on bundled
+data. It runs offline. The optional `--review` mode adds editorial guidance
+from the orthography guide. Neither mode edits the input.
 
 ## Data
 
@@ -64,7 +62,7 @@ Job» although the n is spoken there (6.1.1), «de Wäin gëtt» (6.1.2.2), town
 names (6.4), the parts of «Rendez-vous» and of web addresses, and the n-less
 form «auszetippe» that it names itself as the n-rule form of «auszetippen». It
 marks nothing before punctuation, where the n must stay (6.1.2.4), and never the
-article «de». LëtzTools reports all of this exactly as the service does.
+article «de». Those limitations also affect the raw check.
 
 Suggestions for unknown words are computed locally from the word list, because
 the service's suggestions need a request: capitalisation variants, the list's
@@ -97,3 +95,31 @@ contact the service. Live captures stay in the ignored `build/` folder.
   list later are unknown until the next rebuild.
 - A single line break always ends the comparison of two words.
 - Suggestion order can differ from the live service.
+
+Both sides of that comparison use the local tokenizer and assembler. It measures
+agreement with the service metadata on this sample. Editor rendering, token
+boundaries and locally generated spelling suggestions need separate evaluation.
+
+## Editorial review
+
+Add `--review` for a separate editorial reading. The raw count remains in
+`raw_findings_total`. The visible total counts review items, including forms to keep.
+Raw token statuses remain available with `--tokens`. Review treats a hyphenated
+form such as *Rendez-vous* as a single word if the word list accepts it. It uses
+the whole word's n-rule metadata. Unrecognized chains retain the raw split.
+
+* `verify` asks the editor to check an unlisted form or a general n-rule suggestion.
+* `check_context` points out possible exceptions, including optional n before
+  specific pronouns. The editor must establish the grammatical reading.
+* `keep` applies when exact LOD headwords agree on a pronunciation that
+  supports the current form under §6.1.1. The output cites the entry and IPA.
+  This covers selected sound patterns such as /dʒ/ and /tʃ/. Missing or
+  conflicting homograph readings cannot trigger this judgment. A name, an
+  acronym or another pronunciation may still need individual review.
+* `correct` proposes de/den with an ordinal day (1–31) and a written Luxembourgish
+  month. It preserves the initial capital and checks neither calendar validity
+  nor the intended date.
+
+Email addresses, explicit web links, references such as LU-257 and simple inline code are skipped heuristically.
+The draft stays unchanged, including in context excerpts. Names, multilingual
+passages, real-word errors and grammar still require the assistant's judgment.

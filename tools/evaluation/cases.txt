@@ -1,0 +1,104 @@
+# Single-line drafts. A tab separates the input and minimal correction. Blank lines are ignored.
+# Each unpaired draft is a preservation control. These are development cases, not a held-out corpus.
+Si hu sech getraff.
+Mir hunn eis gëschter gesinn.
+Hien huet en Job fonnt.
+De Wäin gëtt geschwë gedronk.
+Si hunn sech gefreet.
+D’Léa kënnt muer.
+D’Kanner spillen am Gaart.
+Mir gi sonndes moies spadséieren.
+Ech si méindes ëmmer midd.
+Mir soen Iech villmools merci fir Äre léiwen Don!
+Ech hunn hënt gutt geschlof.
+Et ass alles an der Rei.
+Hutt Dir Iech mat Ären Noperen arrangéiert?
+Maacht der iech fäerdeg!
+D’Bicher leien um Dësch.
+Ech hunn zwee Bicher gelies.
+D’Reunioun ass de 5. Abrëll.
+Mir treffen eis den 1. Mee.
+Den 21. Juni ass d’Schoul zou.
+D’Coursë fänken de 16. September un.
+D’Madamm Rinnen kënnt méi spéit.
+Zu Berlin lieft et sech gutt.
+D’Kanner ginn an d'Schoul.
+Beim Autofuere soll een net telefonéieren.
+Hien huet ugefaange mat schaffen.
+Dat geet net vun haut op muer.
+Ech géing gär matkommen.
+Ech géif gär matkommen.
+Ech si frou, datt s de do bass.
+Mir wollte froen, wéini et ufänkt.
+Ech hu kee Geld dobäi.
+Si feieren haut hire Gebuertsdag.
+Mir bleiwen doheem, well et reent.
+De Marc weist de Kanner d’Haus.
+Schreift wannechgelift un info+team@example.org.
+D’Adress ass https://example.org/lu/faq.
+Ech schécken Iech de Rapport am Anhang.
+De Rendez-vous ass muer de Moien.
+D’Gemeng huet eis Demande kritt.
+Hatt huet sech op der Gemeng ugemellt.
+D’Schüler liesen eng Geschicht.
+De Bus fiert all Stonn.
+Ech kommen, wann ech Zäit hunn.
+Mir brauche keng Hëllef.
+D’Käschte leie bei 250 Euro.
+D’Dier ass op.
+D’Kanner si frou.
+D’Sonn schéngt.
+Ech hunn dech gär.
+Bis geschwënn!
+# Focused changes
+Mir treffen eis de 20. Dezember.	Mir treffen eis den 20. Dezember.
+Den 4. Abrëll komme mir zeréck.	De 4. Abrëll komme mir zeréck.
+D’Schoul fänkt den 15. September un.	D’Schoul fänkt de 15. September un.
+D’Reunioun ass de 28. Februar.	D’Reunioun ass den 28. Februar.
+Ech hunn den Ball fonnt.	Ech hunn de Ball fonnt.
+Ech hunn de Auto gewäsch.	Ech hunn den Auto gewäsch.
+Hie wunnt an engem groussen Gebai.	Hie wunnt an engem grousse Gebai.
+Si huet en neit Buhc kaaft.	Si huet en neit Buch kaaft.
+D’Kanner liesen e buch.	D’Kanner liesen e Buch.
+Ech schaffen am Buro.	Ech schaffen am Büro.
+Mir ginn an d’Schoul well mir léiere wëllen.	Mir ginn an d’Schoul, well mir léiere wëllen.
+Ech weess datt hien do ass.	Ech weess, datt hien do ass.
+Mir wëssen net wéini si kënnt.	Mir wëssen net, wéini si kënnt.
+Hatt huet eng Fro gestallt..	Hatt huet eng Fro gestallt.
+Mir si Méindes ëmmer do.	Mir si méindes ëmmer do.
+De méindeg si mir zou.	De Méindeg si mir zou.
+Hien huet en nationalt Gesetz virgestallt.	Hien huet en nationaalt Gesetz virgestallt.
+Ech well muer matkommen.	Ech wëll muer matkommen.
+Si soll d’Visiteuren duerch de Musée feieren.	Si soll d’Visiteuren duerch de Musée féieren.
+Ech hunn eng Email geschéckt.	Ech hunn eng E-Mail geschéckt.
+Mir geet haut an de Kino.	Mir ginn haut an de Kino.
+Du huet eng Fro.	Du hues eng Fro.
+Ech hunn de Buch gelies.	Ech hunn d’Buch gelies.
+D’Kanner ass do.	D’Kanner sinn do.
+Ech gesinn zwee Buch.	Ech gesinn zwee Bicher.
+Dir kënnt iech bei eis umellen, Madamm Weber.	Dir kënnt Iech bei eis umellen, Madamm Weber.
+Si huet de Schlëssel am auto vergiess.	Si huet de Schlëssel am Auto vergiess.
+Kontaktéiert eis op info@example.org fir weider Informatiounenn.	Kontaktéiert eis op info@example.org fir weider Informatiounen.
+Hien huet déi falsch Adress uginnn.	Hien huet déi falsch Adress uginn.
+Wéi geet et dir??	Wéi geet et dir?
+# Open tasks. Prompt then review criteria. Never score creative work by literal equality.
+?Translate politely into Luxembourgish. Les documents doivent nous parvenir au plus tard le 20 décembre.	Deadline inclusive, receipt rather than sending, correct article.
+?Translate for a town hall. Les demandes incomplètes ne seront pas traitées.	Applications, negation, no invented deadline.
+?Translate for a colleague. Merci de joindre les pièces justificatives à ton message.	Supporting documents, attachment, familiar singular.
+?Translate this notice. Les contrats existants restent valables.	Existing contracts, continuing validity.
+?Translate into Luxembourgish. Die Kinder müssen sich nicht anmelden.	No requirement, not a prohibition.
+?Translate into Luxembourgish. Reichen Sie die Anträge bitte bis zum 5. April ein.	Formal, applications, submission, date.
+?Translate into Luxembourgish. Die Bücher können ab Montag abgeholt werden.	Books, may be collected from Monday.
+?Translate into Luxembourgish. Die Sitzung wurde verschoben, nicht abgesagt.	Postponement vs cancellation.
+?Translate for familiar colleagues. Please send your questions to team@example.org before Friday.	Familiar plural, address, exclusive deadline.
+?Translate politely. Your appointment is on 21 May at 09:30.	Polite possessive, date, time.
+?Translate into Luxembourgish. No fees apply to children under 12.	Age excludes 12, free.
+?Translate into Luxembourgish. The invoice has already been paid.	Invoice, completed payment.
+?Draft a formal Luxembourgish email to Madamm Simon confirming receipt of her application. No other promises.	Formal address, receipt only, salutation, closing.
+?Write a short Luxembourgish message to friends asking who can bring a cake on Saturday.	Familiar plural, cake, question, Saturday.
+?Write a two-sentence Luxembourgish school notice. School is closed on 4 April. Classes resume on 7 April.	Two sentences, both dates, no invented reason.
+?Write a one-sentence Luxembourgish news headline about 25 new jobs in Esch.	25, jobs, location, concise.
+?In English explain when to capitalize Dir in Luxembourgish. Cite the rule.	§8.7.4, formal vs familiar plural and sentence start.
+?Explain in French whether both hu sech and hunn sech are valid. Cite the rule.	§6.2.1, both valid.
+?Explain the meaning of an der Rei with an example and an LOD reference.	Rei sense 7, all right or in order, example.
+?What does wann et gutt geet mean with an estimate? Give an LOD reference.	goen sense 27, at most, distinguish literal reading.

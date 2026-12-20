@@ -28,6 +28,10 @@ Beside these references of the standard:
 | `references/grammar/verbs.md` | written for LëtzTools: a summary, with many of its examples, of Caroline Döhmer, «D'Grondstrukture vun de Lëtzebuerger Verben», in *D'Lëtzebuerger Verben*, ZLS and SCRIPT 2020, p. 10–26 ([author's preprint](https://doehmer.net/wp-content/uploads/2022/09/verbebuch-intro-cd-2020-preprint.pdf)); additions are marked ° |
 | `references/letters.md` | written for LëtzTools; every quotation names its source |
 
+The translated passages preserve the source wording, including occasional
+mistakes. Use them to compare usage and phrasing. Check spelling against the
+orthography guide and forms against LOD before adopting a passage's wording.
+
 The numbered grammar pages keep the author's wording, examples and tables. They leave out
 the footnotes, the references in brackets, the figures, and the sections on
 method, statistics and other languages; each page names the sections it keeps.

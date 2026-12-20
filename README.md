@@ -36,20 +36,22 @@ Try: “Improve this Luxembourgish email without changing its meaning.”
 
 Luxembourgish spelling is decided by three official references, in this order:
 
-1. **[D'Lëtzebuerger Orthografie](https://zls.gouvernement.lu/lb/orthographe.html)**, the complete rule book. The assistant reads it and can name the section behind a correction.
+1. **[D'Lëtzebuerger Orthografie](https://zls.gouvernement.lu/lb/orthographe.html)**, all ten chapters of the official rules. The assistant reads it and can name the section behind a correction.
 2. **[LOD](https://lod.lu)**, the Lëtzebuerger Online Dictionnaire: meanings, translations, pronunciation, 59,000 example sentences and all inflection tables.
 3. **[spellchecker.lu](https://spellchecker.lu)**, as a backup: the official list of 367,000 word forms and its n-rule check.
 
 All three come from the Zenter fir d'Lëtzebuerger Sprooch (ZLS). Beside them:
 
-- **A grammar.** How verbs, articles, pronouns and word order work, which no spellchecker covers: chapters of Caroline Döhmer's *[Aspekte der luxemburgischen Syntax](https://www.melusinapress.lu/projects/aspekte-der-luxemburgischen-syntax)* and a summary of the chapter on verbs in the ZLS's *D'Lëtzebuerger Verben*, which is also Döhmer's.
+- **A grammar.** For verbs, articles, pronouns and word order, see chapters of Caroline Döhmer's *[Aspekte der luxemburgischen Syntax](https://www.melusinapress.lu/projects/aspekte-der-luxemburgischen-syntax)* and a summary of the chapter on verbs in the ZLS's *D'Lëtzebuerger Verben*, which is also Döhmer's.
 - **Translated texts.** 10,800 passages that the ZLS had translated into French, German and English by professionals.
 - **Official names.** The state's own list of ministries, administrations and titles.
 - **A page on letters**: greetings, closings, «du» and «Dir».
 
-The spelling check marks exactly what spellchecker.lu would mark: unknown words and slips in
-the n-rule. It does not check grammar or word choice, and some of its marks are not mistakes.
-The assistant knows this and reads every mark with the rule book beside it.
+The assistant checks spelling and the n-rule offline. It looks at context before
+changing a word, keeps valid alternatives such as *hu sech* and *hunn sech*,
+and checks dates such as *den 20. Dezember*. The spelling check can flag valid
+words and miss errors. Grammar, word choice and punctuation depend on the
+assistant’s reading of the text.
 
 ## Privacy and what it runs
 

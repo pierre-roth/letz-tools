@@ -43,6 +43,31 @@ def _fold_with_map(text):
 ENDINGS = ('n', 'e', 'en', 'er')         # what a plural or the n-rule adds
 
 
+# Navigation aids, never substituted into quotations. Target only a whole
+# topic query so a specific example still competes on its own wording.
+TOPICS = (
+    ('9.1.1 9.6.1 6.1.2.5 8.1.5', 'Bindestréch', 'hyphen|hyphens|hyphenation|trait d’union|traits d’union|Bindestrich'),
+    ('10.3.1.1 10.3.1.3 10.3.1.4 10.3.2', 'Komma', 'comma|commas|virgule|virgules|Kommasetzung'),
+    ('10.3.1.3', 'Niewesätz', 'subordinate clauses|Nebensätze|propositions subordonnées'),
+    ('8.7.4 8.7.5', 'Urieden', 'du oder Dir|du vs Dir|du Dir|du or Dir|du ou Dir|Anrede|formal address|vouvoiement|Héiflechkeetspronomen'),
+    ('8.7.5 10.3.2 8.7.4', 'Uried am Bréif', 'salutation|greeting|Briefanrede|formule d’appel'),
+    ('8 8.1.1 8.7.4', 'Groussschreiwung', 'capitalisation|capitalization|capitals|majuscules|majuscule|Großschreibung'),
+    ('8.5.1 8.5.2 9.6.3', 'Ofkierzungen', 'abbreviations|abbreviation|Abkürzungen|abréviations'),
+    ('8.3', 'Wochendeeg', 'weekdays|days of the week|Wochentage|jours de la semaine'),
+    ('8.6 10.5.2', 'Zuelen', 'numbers|Zahlen|nombres'),
+    ('10.5.1 2.3.3', 'Apostroph', 'apostrophe|apostrophes'),
+    ('10.4.1 10.4.2', 'Gänseféisercher', 'quotation marks|Anführungszeichen|guillemets'),
+    ('10.1', 'Interpunktioun', 'punctuation|ponctuation|Zeichensetzung'),
+    ('6.1.1 6.2.1', 'n-Reegel', 'n-rule|n rule|n-Regel|Eifeler Regel|Eifeler rule|règle du n'),
+    ('6.2.1 6.2.2 6.1.2.2', 'Fakultativen n', 'optional n|fakultatives n|n facultatif|hu sech|hunn sech'),
+    ('8.7.1 8.7.2 6.3 6.4', 'Nimm', 'names|Namen|noms propres'),
+    ('6.3 6.4', 'n-Reegel Nimm', 'n-rule names|n-Regel Namen'),
+    ('6.1.1 8.3', 'n-Reegel Zuelen', 'n-rule dates|n-rule numbers|n-Reegel Datumer|n-Regel Zahlen'),
+)
+TOPIC_INDEX = {' '.join(_tokens(alias)): (key.split(), term) for key, term, aliases in TOPICS
+               for alias in [term, *aliases.split('|')]}
+
+
 class OrthographyGuide:
     def __init__(self, path=None):
         self.path = path
@@ -87,13 +112,19 @@ class OrthographyGuide:
             self._load()
         except DataError as error:
             return self._unavailable(error)
+        sections = self._sections
+        asked = query.removeprefix('§').replace(' ', '').rstrip('.')
+        numbered = query.startswith('§') or bool(re.fullmatch(r'[\d.]+', asked))
+        if numbered and not any(s['section'] == asked for s in sections):
+            return {**self.rule(query), 'query': query, 'hits': []}
+
         stopwords = {'the','a','an','and','of','in','de','den','der','dei','d','e','en','eng','vun','fir','mat','ass','ginn','gett'}
-        search_query = re.sub(r'\beifeler\s+(?:regel|rule)\b', 'n-Reegel', _fold(query))
+        preferred, search_query = TOPIC_INDEX.get(' '.join(_tokens(query)), ([], query))
+        search_query = re.sub(r'\beifeler\s+(?:regel|rule)\b', 'n-Reegel', _fold(search_query))
         search_query = re.sub(r'\bn[ -]+(?:rule|regel)\b', 'n-Reegel', search_query)
         terms = set(_tokens(search_query)) - stopwords
         if not terms:
             terms = set(_tokens(query))
-        sections = self._sections or []
         headings = {s['section']: s['heading'] for s in sections}
         contexts = {}
         for s in sections:
@@ -101,13 +132,14 @@ class OrthographyGuide:
             contexts[s['section']] = ' / '.join(headings.get('.'.join(parts[:i]), '') for i in range(1, len(parts) + 1))
         documents = [set(_tokens(contexts[s['section']] + '\n' + s['text'])) for s in sections]
         frequency = {term: sum(term in doc for doc in documents) for term in terms}
-        asked = query.removeprefix('§').replace(' ', '').rstrip('.')
-        numbered = {asked} if re.fullmatch(SECTION, asked) else set()
-        if numbered & {s['section'] for s in sections}:
-            ranked, endings = [(1000.0, s) for s in sections if s['section'] in numbered], []
+        if numbered:
+            ranked, endings = [(1000.0, s) for s in sections if s['section'] == asked], []
         else:
             ranked, endings = [], []
             for section, words in zip(sections, documents):
+                if section['section'] in preferred:
+                    ranked.append((900 - preferred.index(section['section']), section))
+                    continue
                 if not section['text'].strip():
                     continue
                 matches = terms & words

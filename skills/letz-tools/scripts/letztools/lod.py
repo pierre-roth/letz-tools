@@ -27,7 +27,14 @@ PLURALS = {'fr': ((r's$', ''), (r'(?<=eau|.eu)x$', ''), (r'(?<!e)aux$', 'al')), 
            'pt': ((r's$', ''), (r'ões$', 'ão'), (r'(?<=r|z)es$', ''), (r'ais$', 'al'), (r'ns$', 'm')),
            'nl': ((r'(?<=[^\Waeiouy]{2})en$', ''), (r'(?<=[^\Waeiouys]{2})s$', ''))}
 IRREGULAR = {'fr': {'baux': 'bail', 'travaux': 'travail', 'vitraux': 'vitrail', 'coraux': 'corail'},
-             'en': {'lives': 'life', 'theses': 'thesis', 'crises': 'crisis', 'analyses': 'analysis'}}
+             # Avoid guessing that every -er is a plural (Halter), or stripping arbitrary umlauts.
+             'de': {'kinder': 'kind', 'bücher': 'buch', 'häuser': 'haus', 'wörter': 'wort',
+                    'anträge': 'antrag', 'verträge': 'vertrag', 'beiträge': 'beitrag', 'beträge': 'betrag',
+                    'aufträge': 'auftrag', 'vorschläge': 'vorschlag', 'pläne': 'plan', 'ämter': 'amt',
+                    'städte': 'stadt', 'länder': 'land', 'plätze': 'platz', 'fälle': 'fall', 'züge': 'zug',
+                    'ärzte': 'arzt', 'räume': 'raum', 'schränke': 'schrank'},
+             'en': {'children': 'child', 'women': 'woman', 'men': 'man', 'feet': 'foot', 'teeth': 'tooth',
+                    'lives': 'life', 'theses': 'thesis', 'crises': 'crisis', 'analyses': 'analysis'}}
 
 
 def _needle(text):
@@ -42,10 +49,12 @@ def _whole(folded):
 def _singulars(word, language):
     """The word, and what it can be the plural of. Short words are left alone: «peux» is no form of «peu»."""
     found = {word.casefold()}
+    if language == 'de' and not word[:1].isupper():
+        return found
     if word.casefold() in IRREGULAR.get(language, ()):
         found.add(IRREGULAR[language][word.casefold()])
-    elif len(word) >= 5 and (language != 'de' or word[0].isupper()):
-        found |= {re.sub(ending, singular, word).casefold() for ending, singular in PLURALS.get(language, ())}
+    elif len(word) >= 5:
+        found |= {re.sub(ending, singular, word.casefold()) for ending, singular in PLURALS.get(language, ())}
     return found
 
 
@@ -54,7 +63,7 @@ def _words(text):
     return re.findall(r"\w+(?:-\w+)*|[^\w\s']", text)
 
 
-def _other_form(query, language):
+def _other_form(query, language, *, passage=False):
     """For a term: a test whether a list of words has it with nouns in the other number, and what each such text contains."""
     wanted = _words(query)
     if not wanted or not all(word.replace('-', '').isalpha() for word in wanted):
@@ -64,15 +73,27 @@ def _other_form(query, language):
     def same(index, word):
         if language == 'de' and word[0].isupper() != wanted[index][0].isupper():
             return word.casefold() == wanted[index].casefold()
-        # A longer form of the word itself only within a term: «pompe à chaleur», «pompes à chaleur», but not «souri», «souris».
-        return word.casefold() in known[index] or len(wanted) > 1 and wanted[index].casefold() in _singulars(word, language)
+        # Only parallel examples expand a phrase to the plural («pompes à chaleur»).
+        # In a dictionary that can replace an idiom with another («in place» vs «in places»).
+        return word.casefold() in known[index] or (passage and len(wanted) > 1 and wanted[index].casefold() in _singulars(word, language))
 
     def test(words, anywhere=False):
         starts = range(len(words) - len(wanted) + 1) if anywhere else [0] if len(words) == len(wanted) else []
         return any(all(same(index, words[start + index]) for index in range(len(wanted))) for start in starts)
 
-    # The last letters can differ («copy», «copies»); what comes before them is in both forms.
-    return test, max((min(forms, key=len)[:-2] or min(forms, key=len)[:1] for forms in known), key=len)
+    # Search one anchor word, including alternatives with umlaut changes.
+    # A plural in running text may also change the last letters of the singular.
+    key = max(range(len(wanted)), key=lambda i: len(wanted[i]))
+    anchors = known[key].copy()
+    if passage and len(wanted) > 1:
+        word = wanted[key].casefold()
+        anchors.update(p for p, s in IRREGULAR.get(language, {}).items() if s == word)
+        anchors.add(word[:-3] or word[0])
+    return test, tuple(sorted(anchors))
+
+
+def _candidate(text, anchors):
+    return any(anchor in text for anchor in anchors)
 
 
 def _clean(query):
@@ -134,19 +155,21 @@ def _table_forms(record):
 def _rank_lb(entry, query, folded):
     lemma = entry['lemma']
     if lemma == query:
-        return 0, 'lemma'
+        return (0,), 'lemma', ()
     if lemma.casefold() == folded:
-        return 1, 'lemma (different capitalisation)'
+        return (1,), 'lemma (different capitalisation)', ()
     if any(form.casefold() == folded for form in _own_forms(entry)):
-        return 2, 'inflected form'
-    expressions = [e for _, _, m in _meanings(entry) for e in m.get('expression', [])]
-    if any(e.casefold() == folded for e in expressions):
-        return 3, 'expression'
-    word = re.compile(r'(?<!\w)' + re.escape(folded) + r'(?!\w)')
-    if any(word.search(e.casefold()) for e in expressions) or (' ' in lemma and word.search(lemma.casefold())):
-        return 5, 'expression containing the search term'
+        return (2,), 'inflected form', ()
+    expressions = [(m['id'], e.casefold()) for _, _, m in _meanings(entry) for e in m.get('expression', [])]
+    exact = {mid for mid, value in expressions if value == folded}
+    if exact:
+        return (3,), 'expression', exact
+    word = _whole(folded)
+    related = {mid for mid, value in expressions if word.search(value)}
+    if related or (' ' in lemma and word.search(lemma.casefold())):
+        return (5,), 'expression containing the search term', related
     if lemma.casefold().startswith(folded) and len(folded) >= 3:
-        return 6, 'lemma beginning with the search term'
+        return (6,), 'lemma beginning with the search term', ()
     return None
 
 
@@ -178,6 +201,10 @@ def _rank_translation(entry, language, folded):
             marked = bool(meaning.get('register') or structure.get('register'))
             # Position in the entry, eased for entries with many senses: these are the everyday words.
             key = (rank, bool(meaning.get('expression')), marked, position + order - min(len(senses), 20) / 4)
+            if best is None or rank < best[0][0]:
+                matched = []
+            if best and rank > best[0][0]:
+                continue
             if meaning['id'] not in matched:
                 matched.append(meaning['id'])
             if best is None or key < best[0]:
@@ -185,15 +212,23 @@ def _rank_translation(entry, language, folded):
     return (best[0], best[1], matched) if best else None
 
 
-def _rank_other_form(entry, language, test, root):
+def _rank_other_form(entry, language, test, anchors, literal):
     """Like `_rank_translation`, for a term LOD has in the other number: «factures», «jours fériés»."""
     best, matched = None, []
     for position, (structure, _, meaning) in enumerate(_meanings(entry)):
         for part in meaning.get('translations', {}).get(language, []):
-            # LOD brackets what can be left out: «demande (d'emploi)». The root is what the entry was found by.
-            if part[0] != 't' or root not in part[1].casefold() or not any(test(_words(text)) for text in (re.sub(r'[()]', '', part[1]), re.sub(r'\([^)]*\)', ' ', part[1]))):
+            # LOD brackets what can be left out: «demande (d'emploi)».
+            if part[0] != 't' or not _candidate(part[1].casefold(), anchors):
                 continue
-            key = (1, bool(meaning.get('expression')), bool(meaning.get('register') or structure.get('register')), position)
+            # A literal substring like «in charge» in «in charge (of)» is already
+            # ranked. Only promote this term when another form supplies new evidence.
+            if literal.search(part[1].casefold()):
+                continue
+            expanded = re.sub(r'[()]', '', part[1])
+            if not test(_words(expanded)) and not test(_words(re.sub(r'\([^)]*\)', ' ', part[1]))):
+                continue
+            marked = bool(meaning.get('register') or structure.get('register'))
+            key = (2, bool(meaning.get('expression')), marked, position)
             if meaning['id'] not in matched:
                 matched.append(meaning['id'])
             if best is None or key < best[0]:
@@ -300,14 +335,10 @@ class Dictionary:
         ranked = {query: {} for query in folded}
         for entry in records('lod', needles, self.folder):
             for query, found in ranked.items():
-                if language == 'lb':
-                    rank = _rank_lb(entry, query, folded[query])
-                    if rank:
-                        found[entry['id']] = ((rank[0],), rank[1], (), entry)
-                else:
-                    rank = _rank_translation(entry, language, folded[query])
-                    if rank:
-                        found[entry['id']] = (*rank, entry)
+                rank = (_rank_lb(entry, query, folded[query]) if language == 'lb'
+                        else _rank_translation(entry, language, folded[query]))
+                if rank:
+                    found[entry['id']] = (*rank, entry)
         if language == 'lb':
             form_of = {query: set() for query in folded}
             for record in records('lod-tables', needles, self.folder):
@@ -321,12 +352,18 @@ class Dictionary:
                 for lod_id in ids & entries.keys():
                     ranked[query][lod_id] = ((2,), 'inflected form', (), entries[lod_id])
         else:
-            # Only where nothing was found as typed: the same term in the singular or plural.
-            tests = {query: _other_form(query, language) for query, found in ranked.items() if not found}
-            tests = {query: test for query, test in tests.items() if test}
-            for entry in records('lod', list({_needle(root) for _, root in tests.values()}), self.folder) if tests else ():
-                for query, (test, root) in tests.items():
-                    rank = _rank_other_form(entry, language, test, root)
+            # A phrase or a clarifying note is weaker than a whole term in another number.
+            tests = {}
+            for query, found in ranked.items():
+                if not any(key[0] == 1 for key, *_ in found.values()):
+                    alternative = _other_form(query, language)
+                    if alternative:
+                        tests[query] = (*alternative, _whole(folded[query]))
+            anchors = {anchor for _, choices, _ in tests.values() for anchor in choices}
+            filters = [_needle(anchor) for anchor in anchors]
+            for entry in records('lod', filters, self.folder) if tests else ():
+                for query, alternative in tests.items():
+                    rank = _rank_other_form(entry, language, *alternative)
                     if rank:
                         ranked[query][entry['id']] = (*rank, entry)
         # Homographs: the entry with more senses first («kréien», to get, before «kréien», to crow).
